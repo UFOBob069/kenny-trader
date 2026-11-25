@@ -112,7 +112,7 @@ async def scan(body: ScanRequest):
 
 @router.get('/chart/{symbol}')
 async def chart(symbol: str, years: Annotated[int, Query(ge=1, le=5)] = 1,
-                anchor: Literal['swing_high', 'swing_low', 'earnings', 'ytd', 'custom'] = 'swing_high',
+                anchor: Literal['swing_high', 'swing_low', 'earnings', 'ytd', 'custom', 'first_bar'] = 'swing_high',
                 anchor_date: date | None = None):
     symbol = ticker(symbol)
     if anchor == 'custom' and anchor_date is None:

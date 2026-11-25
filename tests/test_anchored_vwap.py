@@ -23,6 +23,31 @@ def test_volume_weighted_daily_provider_prices_and_zero_volume():
     assert result['distance_pct'] == pytest.approx((30/17.5-1)*100, abs=.01)
 
 
+def test_first_bar_anchor_supports_new_listings_without_a_peak_or_full_score():
+    data = rows([10,20,30], [1,3,0])
+    for row in data:
+        row['vwap'] = row['close']
+    result = anchored_vwap(frame(data), 'first_bar')
+    assert result['anchor']['date'] == data[0]['time']
+    assert result['anchor']['confirmed_index'] == 0
+    assert result['series'].tolist() == [10,17.5,17.5]
+    assert not analyze('IPO', data, [], date(2026,10,17))['chart_assessment']['available']
+    single = chart_payload(data[:1], 1, date(2026,10,17), 'first_bar')
+    assert single['avwap']['value'] == 10
+    assert single['avwap']['points'][0]['time'] == data[0]['time']
+    assert anchored_vwap(frame(rows([10], [0])), 'first_bar')['value'] is None
+    assert not anchored_vwap(frame([]), 'first_bar')['anchor']['available']
+
+
+def test_first_bar_anchor_uses_full_fetched_history_not_first_visible_candle():
+    data = rows([100 + i*.01 for i in range(1600)])
+    one = chart_payload(data,1,date(2026,10,17),'first_bar')
+    five = chart_payload(data,5,date(2026,10,17),'first_bar')
+    assert one['avwap']['anchor']['date'] == five['avwap']['anchor']['date'] == data[0]['time']
+    assert one['avwap']['value'] == five['avwap']['value']
+    assert one['bars'][0]['time'] > one['avwap']['anchor']['date']
+
+
 def test_missing_provider_vwap_uses_consistent_hlc3_estimate():
     data = rows([10,20], [1,3])
     data[0]['vwap'] = 9.5

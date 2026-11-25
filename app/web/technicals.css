@@ -18,6 +18,10 @@ nav { display:flex; gap:24px; align-items:center; }
 nav a { color:var(--muted); padding:9px 0; }
 nav [aria-current] { color:var(--text); box-shadow:0 2px var(--cyan); }
 .research-label { margin-left:auto; color:var(--muted); font-size:10px; }
+.score-readout { padding:8px 16px; border-block:1px solid var(--line); line-height:1.5; }
+.score-readout:empty { display:none; }
+.score-readout p { margin-top:4px; color:var(--muted); overflow-wrap:anywhere; }
+.score-readout h3 { font-size:13px; }
 .pinned-watchlist { position:sticky; top:0; z-index:12; background:var(--bg); border-bottom:1px solid var(--line); padding:6px 16px; }
 .pinned-toolbar { display:flex; align-items:center; gap:8px; min-height:32px; }
 .pinned-toolbar h2 { font-size:14px; }

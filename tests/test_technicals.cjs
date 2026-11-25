@@ -1,6 +1,21 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {filteredItems,chartMarkers,hourLabel,escapeHtml,reviewQueue} = require('../app/web/technicals.js');
+const {filteredItems,chartMarkers,hourLabel,escapeHtml,reviewQueue,scoreExplanation} = require('../app/web/technicals.js');
+
+test('score explanation separates evidence, risk and plan without inventing win probabilities', () => {
+  const summary = {provisional:true,chart_assessment:{available:true,score:67,direction:'bullish',breakdown:[
+    {label:'Trigger',points:25,maximum:25},{label:'Trend',points:10,maximum:10},
+    {label:'Other evidence',points:39,maximum:50},{label:'Volume',points:0,maximum:15},
+    {label:'Extension',points:-7,maximum:0}]}};
+  const readout = scoreExplanation(summary,{status:'wait',direction:'bullish',reasons:['Too extended.']});
+  assert.match(readout.heading,/Bullish evidence: 67.0/);
+  assert.match(readout.lines.join(' '),/Evidence points 74.0; risk deductions 7.0/);
+  assert.match(readout.lines.join(' '),/Volume: 0\/15/);
+  assert.match(readout.lines.join(' '),/Entry plan: wait \/ bullish. Too extended/);
+  assert.match(readout.lines.join(' '),/not a grade or win probability/);
+  assert.match(readout.lines.join(' '),/Forming daily candle/);
+  assert.equal(scoreExplanation({chart_assessment:{available:false,reason:'220 bars required'}}).heading,'Score unavailable');
+});
 
 test('filters separate direction, current held events and minimum score', () => {
   const items = [

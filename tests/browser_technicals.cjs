@@ -58,7 +58,7 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
       ['Volatility compression',5,5,'Narrow bands, falling ATR and squeeze on'],['Donchian breakout confirmation',5,5,'Beyond prior range after compression'],
       ['Squeeze release confirmation',0,5,'No release'],['Earnings within 7 days',-10,0,'Scheduled date']]
       .map(([label,points,maximum,detail])=>({label,points,maximum,detail}))};
-  const start = anchorMode === 'custom' && anchorDate ? anchorDate : visible.at(-150).time;
+  const start = anchorMode === 'first_bar' ? bars[0].time : anchorMode === 'custom' && anchorDate ? anchorDate : visible.at(-150).time;
   let pv=0,v=0;
   const points = visible.filter(b=>b.time>=start).map(b=>{pv+=(b.high+b.low+b.close)/3*b.volume;v+=b.volume;return {time:b.time,value:pv/v};});
   const avwap = {anchor:{available:true,mode:anchorMode,date:start,label:anchorMode},method:'Daily HLC3 estimate',
@@ -184,6 +184,7 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   assert(await page.evaluate(()=>panels.squeeze.dots.markers().some(p=>p.color === '#edb85e') && panels.squeeze.dots.markers().some(p=>p.color === '#f47b7d')));
   assert.match(await page.locator('#atr-value').innerText(),/vs 5 sessions ago/);
   assert.match(await page.locator('#score-breakdown').innerText(),/Volatility compression/);
+  assert.match(await page.locator('#score-readout').innerText(),/not a grade or win probability/);
   assert.match(await page.locator('#wave-context').innerText(),/bullish impulse through 3/);
   assert.match(await page.locator('#wave-context').innerText(),/Bullish \+2 \/ Bearish \+0/);
   await page.locator('#wave-details summary').click();
@@ -262,6 +263,18 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.locator('#show-avwap').uncheck();
   assert.equal(await page.evaluate(()=>avwapSeries.options().visible),false);
   await page.locator('#show-avwap').check();
+  await page.locator('#anchor-mode').selectOption('first_bar');
+  await page.waitForFunction(()=>state.chartData?.avwap?.anchor.mode === 'first_bar');
+  const firstAnchor = await page.evaluate(()=>state.chartData.avwap.anchor.date);
+  assert.match(await page.locator('#anchor-scope').innerText(),/not a verified IPO date/);
+  await page.reload();
+  await page.waitForFunction(()=>state.chartData?.symbol==='AAPL' && state.chartData?.avwap?.anchor.mode === 'first_bar');
+  assert.equal(await page.evaluate(()=>state.chartData.avwap.anchor.date),firstAnchor);
+  await page.getByRole('button',{name:'Review MSFT',exact:true}).click();
+  await page.waitForFunction(()=>state.chartData?.symbol==='MSFT');
+  assert.equal(await page.locator('#anchor-mode').inputValue(),'swing_high');
+  await page.getByRole('button',{name:'Review AAPL',exact:true}).click();
+  await page.waitForFunction(()=>state.chartData?.symbol==='AAPL' && state.chartData.avwap.anchor.mode === 'first_bar');
   await page.locator('#anchor-mode').selectOption('ytd');
   await page.waitForFunction(()=>state.chartData?.avwap?.anchor.mode === 'ytd');
   await page.locator('#anchor-mode').selectOption('custom');

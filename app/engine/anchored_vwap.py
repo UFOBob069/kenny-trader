@@ -26,6 +26,9 @@ def select_anchor(data: pd.DataFrame, mode: str, anchor_date: str | None = None,
             index = max(candidates, key=lambda i: (series.iloc[i] if high else -series.iloc[i], i))
             confirmed = index + 5
         label = '6-month swing high' if high else '6-month swing low'
+    elif mode == 'first_bar':
+        index = confirmed = 0
+        label = 'First available trading day'
     elif mode == 'ytd':
         start = data.time.iloc[-1][:4] + '-01-01'
         indices = data.index[data.time >= start]

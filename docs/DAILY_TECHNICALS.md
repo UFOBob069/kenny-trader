@@ -385,3 +385,20 @@ failed data is unavailable. A Setup score is shown for eligible triggers;
 otherwise Chart identifies the broader directional score. Provisional bars
 remain labeled. These are research labels, do not check holdings, do not place
 orders, and do not call an LLM.
+## First-session VWAP and score interpretation
+
+Select "First trading day available (IPO)" to accumulate VWAP from the earliest
+bar returned by the feed, rather than a confirmed peak. This works with a single
+bar and is independent of the chart's 1-5 year visible range. For new listings
+this may be the first trading session; the app does not verify the listing date.
+For older stocks the six-year retrieval window can exclude earlier trading.
+Custom date remains available for a specific session. Anchor mode/date are saved
+per ticker in this browser. Scanner scores retain their fixed peak-VWAP anchor;
+changing a visual anchor does not rewrite rankings or tracked score outcomes.
+
+The chart explanation separates positive evidence points, deductions, strongest
+contributors, partial/missing confirmation, and entry-plan readiness. A score of
+67 means 67 net checklist points on the selected side, not 67% odds, a school
+grade, or a calibrated quality tier. The weights and thresholds are unchanged.
+Short-history listings still require 220 bars for the full score, even though
+their available candles and VWAP can be shown immediately.

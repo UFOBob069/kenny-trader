@@ -153,6 +153,34 @@ function cachedChart(symbol) {
   return promise;
 }
 
+function scoreExplanation(summary, plan) {
+  const assessment = summary.chart_assessment;
+  if (!assessment?.available || !Number.isFinite(assessment.score)) {
+    return {heading:'Score unavailable', lines:[assessment?.reason || 'Insufficient evidence.',
+      'VWAP and available chart studies are independent of the full-history score.']};
+  }
+  const components = assessment.breakdown || [];
+  const positives = components.filter(c=>c.points > 0);
+  const deductions = components.filter(c=>c.points < 0);
+  const earned = positives.reduce((n,c)=>n+c.points,0);
+  const risk = -deductions.reduce((n,c)=>n+c.points,0);
+  const strongest = positives.slice().sort((a,b)=>b.points-a.points).slice(0,2);
+  const gaps = components.filter(c=>c.maximum > c.points && c.maximum > 0 && c.points >= 0)
+    .sort((a,b)=>(b.maximum-b.points)-(a.maximum-a.points)).slice(0,2);
+  const describe = rows => rows.map(c=>`${c.label}: ${c.points}/${c.maximum}`).join('; ');
+  return {
+    heading:`${assessment.direction === 'bullish' ? 'Bullish' : 'Bearish'} evidence: ${assessment.score.toFixed(1)} / 100`,
+    lines:[
+      `Evidence points ${earned.toFixed(1)}; risk deductions ${risk.toFixed(1)}. Checklist alignment, not a grade or win probability.`,
+      strongest.length ? `Main support: ${describe(strongest)}.` : 'No positive directional confirmation.',
+      gaps.length ? `Unconfirmed or partial evidence: ${describe(gaps)}.` : '',
+      deductions.length ? `Deductions: ${deductions.map(c=>`${c.label} ${c.points}`).join('; ')}.` : '',
+      `Entry plan: ${plan?.status || 'unavailable'}${plan?.direction ? ` / ${plan.direction}` : ''}. ${(plan?.reasons || []).join(' ')}`,
+      summary.provisional ? 'Forming daily candle; evidence can change before the close.' : '',
+    ].filter(Boolean),
+  };
+}
+
 function prefetchNext() {
   const symbols = navigationSymbols();
   const index = symbols.indexOf(state.symbol);
@@ -318,6 +346,7 @@ async function refreshCurrentChart() {
     $('as-of').textContent = `Through ${state.chartData?.summary.as_of || '--'} · Refresh failed; data may be stale`;
     renderTradePlan(null);
     $('plan-status').textContent = 'Unavailable until refresh succeeds';
+    $('score-readout').textContent = 'Refresh failed; score and entry status are unverified until refresh succeeds.';
   }
 }
 
@@ -428,6 +457,8 @@ function fitChart() {
 function renderSummary(data) {
   renderTradePlan(data.trade_plan);
   const summary = data.summary;
+  const interpretation = scoreExplanation(summary, data.trade_plan);
+  $('score-readout').innerHTML = `<h3>${escapeHtml(interpretation.heading)}</h3>${interpretation.lines.map(line=>`<p>${escapeHtml(line)}</p>`).join('')}`;
   $('chart-symbol').textContent = data.symbol;
   $('last-price').textContent = `$${price(summary.close)}`;
   $('day-change').textContent = signed(summary.change_pct);
@@ -451,6 +482,9 @@ function renderSummary(data) {
   $('avwap-value').textContent = price(vwap?.value);
   $('anchor-info').textContent = vwap?.anchor?.available ? `${vwap.anchor.date} · ${vwap.method}` : vwap?.anchor?.reason || 'Anchored VWAP unavailable';
   $('anchor-info').title = 'A traded-price average, not the cost basis of current holders. Scores always use the confirmed swing-high anchor.';
+  $('anchor-scope').textContent = (vwap?.anchor?.mode === 'first_bar' ?
+    'Starts at the earliest bar supplied by the feed, not a verified IPO date. Older listings may have earlier history outside the fetched window. ' : '') +
+    'Chart anchor only; scoring uses the confirmed 6-month swing high.';
   const context = [scored ? `<span class="${assessment.direction}">Chart ${assessment.score.toFixed(1)} / 100 · ${escapeHtml(assessment.direction)}</span><span>Bullish ${assessment.bullish_score.toFixed(1)} · Bearish ${assessment.bearish_score.toFixed(1)}</span><span>${escapeHtml(setup)}</span>` : `<span class="caution">${escapeHtml(assessment?.reason || 'Chart score unavailable.')}</span>`];
   if (vwap?.value) context.push(`<span class="${vwap.distance_pct >= 0 ? 'positive' : 'negative'}">${escapeHtml(vwap.state)} ${signed(vwap.distance_pct)} · ${escapeHtml(vwap.slope)}</span>`);
   if (summary.discovery) context.push(`<span>${escapeHtml(summary.discovery.state)}${summary.discovery.high_52w ? ` · Prior 52W $${price(summary.discovery.high_52w)}` : ''}</span>`);
@@ -478,6 +512,15 @@ async function selectSymbol(symbol) {
   state.controller?.abort();
   state.controller = new AbortController();
   const {signal} = state.controller;
+  if (symbol !== state.symbol) {
+    const preference = saved(`kenny.daily.anchor.${symbol}`, null);
+    const modes = ['swing_high','swing_low','earnings','ytd','custom','first_bar'];
+    state.anchor = modes.includes(preference?.mode) ? preference.mode : 'swing_high';
+    state.anchorDate = typeof preference?.date === 'string' ? preference.date : '';
+  }
+  $('anchor-mode').value = state.anchor;
+  $('anchor-date').value = state.anchorDate;
+  $('anchor-date').hidden = state.anchor !== 'custom';
   state.symbol = symbol;
   state.chartData = null;
   $('wave-context').textContent = '';
@@ -488,7 +531,7 @@ async function selectSymbol(symbol) {
   for (const id of ['squeeze-value','atr-value','squeeze-hover','atr-hover']) $(id).textContent = '';
   $('symbol-input').value = symbol;
   $('chart-symbol').textContent = symbol;
-  for (const id of ['last-price','day-change','as-of','crosshair-info','score-breakdown','signal-events','earnings-list','risk-flags','quick-context','avwap-value','anchor-info']) $(id).textContent = '';
+  for (const id of ['last-price','day-change','as-of','crosshair-info','score-breakdown','signal-events','earnings-list','risk-flags','quick-context','avwap-value','anchor-info','anchor-scope','score-readout']) $(id).textContent = '';
   for (const w of [20,50,200]) $(`ma${w}-value`).textContent = '--';
   $('total-score').textContent = '-- / 100';
   $('score-context').textContent = 'Loading...';
@@ -604,7 +647,10 @@ async function init() {
       $('avwap-value').textContent = '--';
       return;
     }
-    if (state.symbol) selectSymbol(state.symbol);
+    if (state.symbol) {
+      persist(`kenny.daily.anchor.${state.symbol}`, {mode:state.anchor,date:state.anchorDate});
+      selectSymbol(state.symbol);
+    }
   }
   $('anchor-mode').addEventListener('change',changeAnchor);
   $('anchor-date').addEventListener('change',changeAnchor);
@@ -681,5 +727,5 @@ async function init() {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = {filteredItems, chartMarkers, hourLabel, escapeHtml, reviewQueue};
+if (typeof module !== 'undefined') module.exports = {filteredItems, chartMarkers, hourLabel, escapeHtml, reviewQueue, scoreExplanation};
 else init();
