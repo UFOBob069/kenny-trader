@@ -5,7 +5,7 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'
 const price = value => Number.isFinite(value) ? value.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:value < 1 ? 4 : 2}) : '--';
 const signed = value => Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${value.toFixed(2)}%` : '--';
 const state = {items:[], visible:[], universe:[], defaults:[], symbol:'', years:1, direction:'all', chartData:null, earnings:[], generation:0, scanGeneration:0, controller:null,
-  anchor:'swing_high', anchorDate:'', reviewActive:false, review:null, reviewDate:'', savedPicks:{}, savedOnly:false};
+  anchor:'swing_high', anchorDate:'', interval:'1D', reviewActive:false, review:null, reviewDate:'', savedPicks:{}, savedOnly:false};
 let chart, candles, volume, earningsSeries, avwapSeries;
 const averages = {};
 const chartCache = new Map();
@@ -17,6 +17,7 @@ const panels = {};
 let syncingRange = false;
 let syncingCrosshair = false;
 let waveSeries, scanController, lastWideScan = 0;
+let displayData = null, priceLevels;
 let universeKey = 'starter';
 const isIndex = () => ['nasdaq100','sp500'].includes(universeKey);
 
@@ -181,6 +182,20 @@ function scoreExplanation(summary, plan) {
   };
 }
 
+function scoreLedger(assessment) {
+  const rows = assessment?.breakdown || [];
+  const earned = rows.reduce((n,r)=>n+Math.max(0,r.points),0);
+  const deductions = -rows.reduce((n,r)=>n+Math.min(0,r.points),0);
+  const missing = rows.reduce((n,r)=>n+(r.maximum > 0 ? Math.max(0,r.maximum-r.points) : 0),0);
+  const round = n=>Math.round(n*10)/10 || 0;
+  return {earned:round(earned),deductions:round(deductions),missing:round(missing),
+    adjustment:round(assessment.score-earned+deductions),to90:round(Math.max(0,90-assessment.score))};
+}
+
+function displayedEarnings() {
+  return state.interval === '1W' ? state.earnings.map(e=>({...e,date:weekStart(e.date)})) : state.earnings;
+}
+
 function prefetchNext() {
   const symbols = navigationSymbols();
   const index = symbols.indexOf(state.symbol);
@@ -248,6 +263,10 @@ async function scan({background = false} = {}) {
 }
 
 function drawChartData(data) {
+  displayData = state.interval === '1W' ? weeklyChartData(data) : data;
+  data = displayData;
+  $('interval-context').textContent = state.interval === '1W' ?
+    'Weekly candles · Daily-based studies and score · Latest week may be partial' : 'Daily candles and daily studies';
   for (const w of [20,50,200]) averages[w].setData(data.averages[w] || []);
   avwapSeries.setData(data.avwap?.points || []);
   avwapSeries.setMarkers(data.avwap?.anchor?.available && data.avwap.points.some(p => p.time === data.avwap.anchor.date) ? [{time:data.avwap.anchor.date,position:'aboveBar',shape:'square',color:'#f5a07f',text:'Anchor',size:.5}] : []);
@@ -262,12 +281,13 @@ function drawChartData(data) {
   panels.squeeze.dots.setMarkers(dots.map(p => ({time:p.time,position:'inBar',shape:'circle',size:.35,color:p.on ? '#f47b7d' : p.released ? '#edb85e' : '#54c8a0'})));
   panels.atr.series.setData(data.studies?.atr || []);
   updateMarkers();
+  priceLevels?.redraw();
 }
 
 function syncStudyDates() {
   if (!chart || !state.chartData) return;
-  const first = state.chartData.bars[0]?.time;
-  const dates = [...new Set([...state.chartData.bars.map(b => b.time), ...($('show-earnings').checked ? state.earnings.filter(e => e.date >= first).map(e => e.date) : [])])].sort();
+  const first = displayData.bars[0]?.time;
+  const dates = [...new Set([...displayData.bars.map(b => b.time), ...($('show-earnings').checked ? displayedEarnings().filter(e => e.date >= first).map(e => e.date) : [])])].sort();
   for (const panel of Object.values(panels)) panel.timeline.setData(dates.map(time => ({time,value:0})));
 }
 
@@ -304,20 +324,21 @@ function createStudyPanels() {
       if (!current || Math.abs(current.from-range.from) > .001 || Math.abs(current.to-range.to) > .001) target.timeScale().setVisibleLogicalRange(range);
     }
     syncingRange = false;
+    if ($('auto-price').checked) chart.priceScale('right').applyOptions({autoScale:true});
   });
   for (const source of charts) source.subscribeCrosshairMove(param => {
     if (syncingCrosshair || !state.chartData) return;
     syncingCrosshair = true;
     try {
       const time = typeof param.time === 'string' ? param.time : param.time ? `${param.time.year}-${String(param.time.month).padStart(2,'0')}-${String(param.time.day).padStart(2,'0')}` : null;
-      const momentum = state.chartData.studies?.momentum?.find(p => p.time === time);
-      const atr = state.chartData.studies?.atr?.find(p => p.time === time);
-      const squeeze = state.chartData.studies?.squeeze?.find(p => p.time === time);
+      const momentum = displayData?.studies?.momentum?.find(p => p.time === time);
+      const atr = displayData?.studies?.atr?.find(p => p.time === time);
+      const squeeze = displayData?.studies?.squeeze?.find(p => p.time === time);
       $('squeeze-hover').textContent = time && squeeze ? `${time} · ${price(momentum?.value)} · ${squeeze.on ? 'On' : squeeze.released ? 'Released' : 'Off'}` : '';
       $('atr-hover').textContent = atr ? `${time} · ${price(atr.value)}` : '';
-      for (const [target,series,rows,key] of [[chart,candles,state.chartData.bars,'close'],
-        [panels.squeeze.chart,panels.squeeze.series,state.chartData.studies?.momentum || [],'value'],
-        [panels.atr.chart,panels.atr.series,state.chartData.studies?.atr || [],'value']]) {
+      for (const [target,series,rows,key] of [[chart,candles,displayData?.bars || [],'close'],
+        [panels.squeeze.chart,panels.squeeze.series,displayData?.studies?.momentum || [],'value'],
+        [panels.atr.chart,panels.atr.series,displayData?.studies?.atr || [],'value']]) {
         if (target === source) continue;
         const point = rows.find(p => p.time === time);
         if (point) target.setCrosshairPosition(point[key],time,series);
@@ -346,7 +367,10 @@ async function refreshCurrentChart() {
     $('as-of').textContent = `Through ${state.chartData?.summary.as_of || '--'} · Refresh failed; data may be stale`;
     renderTradePlan(null);
     $('plan-status').textContent = 'Unavailable until refresh succeeds';
+    $('evidence-summary').textContent = 'Score unverified · Refresh failed';
     $('score-readout').textContent = 'Refresh failed; score and entry status are unverified until refresh succeeds.';
+    $('add-level').disabled = true;
+    priceLevels?.disarm();
   }
 }
 
@@ -372,21 +396,22 @@ function initChart() {
     crosshair:{mode:0}, handleScroll:true, handleScale:true,
   });
   candles = chart.addCandlestickSeries({upColor:'#54c8a0', downColor:'#f47b7d', borderVisible:false, wickUpColor:'#54c8a0', wickDownColor:'#f47b7d'});
-  avwapSeries = chart.addLineSeries({color:'#f5a07f',lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:true});
-  waveSeries = chart.addLineSeries({color:'#e9a5cb',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+  avwapSeries = chart.addLineSeries({color:'#f5a07f',lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:true,autoscaleInfoProvider:()=>null});
+  waveSeries = chart.addLineSeries({color:'#e9a5cb',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   // A separate invisible series anchors future events on their actual dates, not the last candle.
   earningsSeries = chart.addLineSeries({color:'transparent', lineVisible:false, lastValueVisible:false,
     priceLineVisible:false, crosshairMarkerVisible:false, autoscaleInfoProvider:() => null});
   volume = chart.addHistogramSeries({priceFormat:{type:'volume'}, priceScaleId:'volume', lastValueVisible:false, priceLineVisible:false});
   chart.priceScale('volume').applyOptions({scaleMargins:{top:.83,bottom:0}, visible:false});
   for (const [window, color] of Object.entries({20:'#62c8ee',50:'#edb85e',200:'#c29bef'})) {
-    averages[window] = chart.addLineSeries({color,lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false});
+    averages[window] = chart.addLineSeries({color,lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   }
   for (const [name,color] of Object.entries({bollinger:'#5fa9d4',donchian:'#e0c66c',keltner:'#95aaa0'})) {
     bands[name] = {};
-    for (const key of ['upper','middle','lower']) bands[name][key] = chart.addLineSeries({color,lineWidth:1,lineStyle:name === 'donchian' ? 1 : 2,visible:$(`show-${name}`).checked,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    for (const key of ['upper','middle','lower']) bands[name][key] = chart.addLineSeries({color,lineWidth:1,lineStyle:name === 'donchian' ? 1 : 2,visible:$(`show-${name}`).checked,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   }
   createStudyPanels();
+  priceLevels = initPriceLevels({chart,candles,symbol:()=>state.symbol,esc:escapeHtml});
   new ResizeObserver(entries => {
     const {width,height} = entries[0].contentRect;
     if (width && height) chart.resize(width,height);
@@ -395,7 +420,7 @@ function initChart() {
     if (!param.time || !state.chartData) { $('crosshair-info').textContent = ''; return; }
     const time = typeof param.time === 'string' ? param.time : `${param.time.year}-${String(param.time.month).padStart(2,'0')}-${String(param.time.day).padStart(2,'0')}`;
     const bar = param.seriesData.get(candles);
-    const event = state.earnings.filter(e => e.date === time).map(e => `Earnings ${hourLabel(e.hour)}`).join(' · ');
+    const event = state.earnings.filter(e => (state.interval === '1W' ? weekStart(e.date) : e.date) === time).map(e => `Earnings ${e.date} ${hourLabel(e.hour)}`).join(' · ');
     const avwap = param.seriesData.get(avwapSeries)?.value;
     $('crosshair-info').textContent = `${time}${bar?.close != null ? `  O ${price(bar.open)}  H ${price(bar.high)}  L ${price(bar.low)}  C ${price(bar.close)}` : ''}${avwap ? ` · AVWAP ${price(avwap)}` : ''}${event ? ` · ${event}` : ''}`;
   });
@@ -420,7 +445,7 @@ function chartMarkers(data, earnings, showEvents, showEarnings) {
 
 function updateMarkers() {
   if (!candles || !state.chartData) return;
-  const data = state.chartData;
+  const data = displayData || state.chartData;
   const wave = data.elliott;
   const show = $('show-wave').checked;
   const pivots = show && wave?.available ? wave.pivots.filter(p=>p.time >= data.bars[0]?.time) : [];
@@ -434,31 +459,33 @@ function updateMarkers() {
   $('wave-context').title = pivots.map(p=>`${p.label}: ${p.time} at $${price(p.price)}, pivot confirmed ${p.confirmed_on}`).join('\n');
   candles.setData(data.bars);
   candles.setMarkers(chartMarkers(data, [], $('show-events').checked, false));
-  const markers = chartMarkers(data, state.earnings, false, $('show-earnings').checked);
+  const markers = chartMarkers(data, displayedEarnings(), false, $('show-earnings').checked);
   const points = markers.map(marker => {
     const anchor = data.bars.findLast(bar => bar.time <= marker.time) || data.bars[0];
     return {time:marker.time, value:anchor.high};
   });
-  earningsSeries.setData(points);
+  earningsSeries.setData([...new Map(points.map(p=>[p.time,p])).values()]);
   earningsSeries.setMarkers(markers);
   syncStudyDates();
 }
 
 function fitChart() {
   if (!chart || !state.chartData?.bars.length) return;
-  const bars = state.chartData.bars;
-  const next = state.earnings.find(e => e.date > bars.at(-1).time);
-  const eventDates = $('show-earnings').checked ? state.earnings.filter(e => e.date >= bars[0].time).map(e => e.date) : [];
+  const bars = (displayData || state.chartData).bars;
+  const next = displayedEarnings().find(e => e.date > bars.at(-1).time);
+  const eventDates = $('show-earnings').checked ? displayedEarnings().filter(e => e.date >= bars[0].time).map(e => e.date) : [];
   const dates = [...new Set([...bars.map(b => b.time), ...eventDates])].sort();
   const end = $('show-earnings').checked && next ? next.date : bars.at(-1).time;
   chart.timeScale().setVisibleLogicalRange({from:-2,to:dates.indexOf(end) + 6});
+  if ($('auto-price').checked) chart.priceScale('right').applyOptions({autoScale:true});
 }
 
 function renderSummary(data) {
   renderTradePlan(data.trade_plan);
+  $('add-level').disabled = !priceLevels || !data.bars.length;
+  $('manage-levels').disabled = !priceLevels;
   const summary = data.summary;
   const interpretation = scoreExplanation(summary, data.trade_plan);
-  $('score-readout').innerHTML = `<h3>${escapeHtml(interpretation.heading)}</h3>${interpretation.lines.map(line=>`<p>${escapeHtml(line)}</p>`).join('')}`;
   $('chart-symbol').textContent = data.symbol;
   $('last-price').textContent = `$${price(summary.close)}`;
   $('day-change').textContent = signed(summary.change_pct);
@@ -471,11 +498,17 @@ function renderSummary(data) {
   $('feed-label').textContent = `${data.feed.toUpperCase()} · Split adjusted · ${data.bars.length} daily candles`;
   const assessment = summary.chart_assessment;
   const scored = assessment?.available && Number.isFinite(assessment.score);
+  const ledger = scored ? scoreLedger(assessment) : null;
+  $('evidence-summary').textContent = scored ?
+    `${assessment.direction === 'bullish' ? 'Bullish' : 'Bearish'} ${assessment.score.toFixed(1)} / 100 · ${data.trade_plan?.status || 'Unavailable'} · ${ledger.to90 ? `${ledger.to90} points to 90` : '90+ evidence'}` : 'Score unavailable · Details';
+  $('score-readout').innerHTML = scored ?
+    `<h3>${ledger.earned} earned - ${ledger.deductions} deducted${ledger.adjustment ? ` + ${ledger.adjustment} floor/rounding adjustment` : ''} = ${assessment.score.toFixed(1)}</h3><p>${ledger.missing} available evidence points not earned. ${ledger.to90 ? `Reaching 90 would require ${ledger.to90} additional net points.` : ''} This is checklist alignment, not a grade or win probability. Missing confirmations may never occur together.</p><p>${escapeHtml((data.trade_plan?.reasons || []).join(' '))}</p>` :
+    `<p>${escapeHtml(interpretation.lines.join(' '))}</p>`;
   const setup = summary.eligible ? `Setup ${summary.score.toFixed(1)} / 100 · ${summary.direction}` : summary.trigger ? 'Setup not ranked: data unavailable or stale' : 'No recent qualifying breakout / breakdown';
   $('total-score').textContent = scored ? `${assessment.score.toFixed(1)} / 100` : 'Unavailable';
   $('total-score').className = scored ? assessment.direction : '';
   $('score-context').textContent = scored ? `${assessment.direction.toUpperCase()} breakdown · Bullish ${assessment.bullish_score.toFixed(1)} / Bearish ${assessment.bearish_score.toFixed(1)} · ${summary.provisional ? 'Provisional · ' : ''}${setup} · Not a win probability` : assessment?.reason || 'Chart score unavailable.';
-  $('score-breakdown').innerHTML = (scored ? assessment.breakdown : []).map(row => `<div class="score-row"><div>${escapeHtml(row.label)}<small>${escapeHtml(row.detail)}</small>${row.maximum ? `<div class="score-meter"><span style="width:${Math.min(100,Math.max(0,row.points / row.maximum * 100))}%"></span></div>` : ''}</div><strong class="${row.points < 0 ? 'negative' : ''}">${row.points}${row.maximum ? ` / ${row.maximum}` : ''}</strong></div>`).join('');
+  $('score-breakdown').innerHTML = scored ? `<table class="score-ledger"><thead><tr><th>Evidence</th><th>Earned</th><th>Missing</th></tr></thead><tbody>${assessment.breakdown.map(row=>`<tr><td>${escapeHtml(row.label)}<small>${escapeHtml(row.detail)}</small></td><td class="${row.points < 0 ? 'negative' : ''}">${row.points}${row.maximum ? ` / ${row.maximum}` : ''}</td><td>${row.maximum ? Math.max(0,row.maximum-row.points).toFixed(1) : '--'}</td></tr>`).join('')}</tbody></table>` : '';
   $('risk-flags').innerHTML = summary.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('') + (data.feed === 'iex' ? '<li>IEX-only volume, not consolidated market liquidity.</li>' : '');
   $('signal-events').innerHTML = summary.signals.slice().reverse().map(e => `<div class="event-row"><time>${e.time}</time><span class="${e.direction}">${escapeHtml(e.label)} ${e.direction === 'bullish' ? 'up' : 'down'}</span><small>${e.provisional ? 'Provisional' : e.held ? 'Held' : 'Failed'}</small></div>`).join('') || '<div class="empty">No crosses or range breaks in the last 10 sessions.</div>';
   const vwap = data.avwap;
@@ -522,6 +555,15 @@ async function selectSymbol(symbol) {
   $('anchor-date').value = state.anchorDate;
   $('anchor-date').hidden = state.anchor !== 'custom';
   state.symbol = symbol;
+  $('add-level').disabled = true;
+  $('manage-levels').disabled = true;
+  priceLevels?.disarm();
+  priceLevels?.redraw();
+  displayData = null;
+  $('company-name').textContent = '';
+  request(`/api/technicals/company/${encodeURIComponent(symbol)}`,{signal}).then(company=>{
+    if (generation === state.generation) $('company-name').textContent = company.name || '';
+  }).catch(()=>{});
   state.chartData = null;
   $('wave-context').textContent = '';
   $('wave-details').hidden = true;
@@ -535,6 +577,7 @@ async function selectSymbol(symbol) {
   for (const w of [20,50,200]) $(`ma${w}-value`).textContent = '--';
   $('total-score').textContent = '-- / 100';
   $('score-context').textContent = 'Loading...';
+  $('evidence-summary').textContent = 'Loading score evidence...';
   $('earnings-state').textContent = 'Loading earnings...';
   $('chart-state').hidden = false;
   $('chart-state').textContent = 'Loading daily history...';
@@ -574,6 +617,7 @@ async function selectSymbol(symbol) {
       $('chart-state').hidden = false;
       $('chart-state').textContent = error.message;
       $('score-context').textContent = 'Chart unavailable';
+      $('evidence-summary').textContent = 'Score unavailable · Chart refresh failed';
       $('earnings-state').textContent = 'Earnings not loaded';
     }
   }
@@ -612,6 +656,22 @@ async function init() {
   for (const id of ['outcome-horizon','outcome-side','outcome-plan']) $(id).onchange = loadOutcomes;
   window.lucide?.createIcons();
   initChart();
+  state.interval = saved('kenny.daily.interval','1D') === '1W' ? '1W' : '1D';
+  document.querySelectorAll('[data-interval]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.interval===state.interval));
+  $('intervals').onclick = event => {
+    const value = event.target.closest('[data-interval]')?.dataset.interval;
+    if (!value) return;
+    state.interval = value; persist('kenny.daily.interval',value);
+    document.querySelectorAll('[data-interval]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.interval===value));
+    if (state.chartData && chart) { drawChartData(state.chartData); fitChart(); }
+  };
+  $('auto-price').onchange = () => chart?.priceScale('right').applyOptions({autoScale:$('auto-price').checked});
+  $('fullscreen-chart').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.querySelector('.review').requestFullscreen();
+    } catch { $('level-status').textContent = 'Full screen unavailable in this browser.'; }
+  };
   initTechnicalAlerts({request, escapeHtml, selectSymbol, universe:() => state.universe});
   const storedPicks = saved('kenny.daily.picks',{});
   state.savedPicks = storedPicks && typeof storedPicks === 'object' && !Array.isArray(storedPicks) ? storedPicks : {};
@@ -727,5 +787,5 @@ async function init() {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = {filteredItems, chartMarkers, hourLabel, escapeHtml, reviewQueue, scoreExplanation};
+if (typeof module !== 'undefined') module.exports = {filteredItems, chartMarkers, hourLabel, escapeHtml, reviewQueue, scoreExplanation, scoreLedger};
 else init();

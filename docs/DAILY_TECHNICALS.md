@@ -402,3 +402,29 @@ contributors, partial/missing confirmation, and entry-plan readiness. A score of
 grade, or a calibrated quality tier. The weights and thresholds are unchanged.
 Short-history listings still require 220 bars for the full score, even though
 their available candles and VWAP can be shown immediately.
+## Chart workspace
+
+Evidence and study controls start collapsed. The score summary exposes plan
+readiness and the gap to 90; expand it for earned, missing and deducted points.
+The ledger accounts for all components, including any rounding/floor adjustment.
+Missing points are not a prediction that those conditions will occur together,
+and the original score model is unchanged.
+
+Daily / Weekly changes the candle display, not the research timeframe. Weekly
+OHLCV combines the available sessions in each Monday-start week; studies and
+AVWAP are sampled at the last available daily point in that week. SMA 20 still
+means 20 daily sessions, not 20 weeks. Scores, plans and alerts remain daily.
+The first/last displayed weeks can be partial. Actual earnings dates remain in
+the calendar and weekly crosshair; markers are placed in their corresponding week.
+
+Auto price scales the visible candles, excluding distant overlays from the
+vertical range. Switch it off for manual price-axis scaling. Company names load
+separately from the existing Finnhub profile source and are cached; unavailable
+names do not prevent a chart from loading.
+
+Draw price level arms a click on the chart. Enter a note and save; Saved price
+levels also permits numeric entry, editing and deletion. Horizontal levels are
+stored per ticker in this browser with creation and modification timestamps.
+They survive interval/range changes and reloads but do not sync across devices.
+They are annotations only, never orders or alerts. Full screen expands the chart
+workspace including company name and controls.

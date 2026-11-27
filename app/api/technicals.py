@@ -123,6 +123,11 @@ async def chart(symbol: str, years: Annotated[int, Query(ge=1, le=5)] = 1,
         raise HTTPException(503, str(exc)) from None
 
 
+@router.get('/company/{symbol}')
+async def company(symbol: str):
+    return await research.company(ticker(symbol))
+
+
 @router.get('/earnings/{symbol}')
 async def earnings(symbol: str, years: Annotated[int, Query(ge=1, le=5)] = 1):
     symbol = ticker(symbol)

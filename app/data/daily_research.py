@@ -242,6 +242,23 @@ class DailyResearch:
             self._save(key, value, 3600 if not failures else 60)
             return value
 
+    async def company(self, symbol: str) -> dict:
+        key = ('company', symbol)
+        cached = self._cached(key)
+        if cached is not None:
+            return cached
+        result = dict(symbol=symbol, name=None)
+        if settings.finnhub_api_key:
+            try:
+                profile = await self._get('https://finnhub.io/api/v1/stock/profile2',
+                    params={'symbol': symbol, 'token': settings.finnhub_api_key})
+                if isinstance(profile, dict) and isinstance(profile.get('name'), str):
+                    result['name'] = profile['name'].strip()[:200] or None
+            except ResearchDataError:
+                pass
+        self._save(key, result, 86400 if result['name'] else 300)
+        return result
+
     async def scan(self, symbols: list[str], completed=False) -> dict:
         today = datetime.now(ET).date()
         universe = list(dict.fromkeys([*symbols, 'SPY']))

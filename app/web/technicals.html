@@ -50,13 +50,18 @@
         <button id="previous" class="icon-button" title="Previous chart (Left arrow)" aria-label="Previous chart"><i data-lucide="chevron-left"></i></button>
         <button id="next" class="icon-button" title="Next chart (Right arrow)" aria-label="Next chart"><i data-lucide="chevron-right"></i></button>
         <button id="save-pick" class="icon-button" title="Save pick" aria-label="Save pick" aria-pressed="false"><i data-lucide="bookmark"></i></button>
-        <span class="interval">1D candles</span>
+        <div id="intervals" class="segmented" role="group" aria-label="Candle interval"><button data-interval="1D" aria-pressed="true">Daily</button><button data-interval="1W" aria-pressed="false">Weekly</button></div>
         <div id="years" class="segmented" role="group" aria-label="Chart history">
           <button data-years="1" aria-pressed="true">1Y</button><button data-years="2" aria-pressed="false">2Y</button><button data-years="3" aria-pressed="false">3Y</button><button data-years="4" aria-pressed="false">4Y</button><button data-years="5" aria-pressed="false">5Y</button>
         </div>
         <button id="fit-chart" class="icon-button" title="Fit chart" aria-label="Fit chart"><i data-lucide="maximize"></i></button>
+        <label class="auto-price"><input id="auto-price" type="checkbox" checked>Auto price</label>
+        <button id="add-level" class="icon-button" title="Draw price level" aria-label="Draw price level" aria-pressed="false" disabled><i data-lucide="minus"></i></button>
+        <button id="manage-levels" class="icon-button" title="Saved price levels" aria-label="Saved price levels" disabled><i data-lucide="list"></i></button>
+        <button id="fullscreen-chart" class="icon-button" title="Full screen chart" aria-label="Full screen chart"><i data-lucide="expand"></i></button>
       </div>
-      <div class="quote-line"><h2 id="chart-symbol">Select a chart</h2><strong id="last-price"></strong><span id="day-change"></span><span id="as-of"></span></div>
+      <div class="quote-line"><h2 id="chart-symbol">Select a chart</h2><span id="company-name"></span><strong id="last-price"></strong><span id="day-change"></span><span id="as-of"></span></div>
+      <details id="study-controls"><summary>Studies &amp; VWAP anchor</summary>
       <div class="legend">
         <label><input type="checkbox" data-average="20" checked><span class="swatch ma20"></span>SMA 20 <b id="ma20-value"></b></label>
         <label><input type="checkbox" data-average="50" checked><span class="swatch ma50"></span>SMA 50 <b id="ma50-value"></b></label>
@@ -73,21 +78,33 @@
       </div>
       <div class="anchor-toolbar"><label for="anchor-mode">VWAP anchor</label><select id="anchor-mode"><option value="swing_high">6-month swing high</option><option value="first_bar">First trading day available (IPO)</option><option value="swing_low">6-month swing low</option><option value="earnings">Earnings reaction</option><option value="ytd">Year to date</option><option value="custom">Custom date</option></select><input id="anchor-date" type="date" hidden aria-label="VWAP anchor date"><span id="anchor-info"></span></div>
       <div id="anchor-scope" class="status"></div>
+      </details>
+      <details id="evidence-panel"><summary id="evidence-summary">Score evidence</summary>
       <div id="quick-context" class="quick-context"></div>
       <section id="score-readout" class="score-readout" aria-label="Score explanation"></section>
       <div id="wave-context" class="wave-context" aria-live="polite"></div>
       <details id="wave-details" class="wave-context" hidden><summary>Wave evidence</summary><div id="wave-evidence"></div></details>
+      <div class="review-bottom">
+        <section class="score-section"><div class="section-head"><h3>Points earned and missing</h3><strong id="total-score">-- / 100</strong></div><div id="score-context" class="status">No chart selected</div><div id="score-breakdown"></div><ul id="risk-flags"></ul></section>
+        <section class="events-section"><div class="section-head"><h3>Recent signals</h3></div><div id="signal-events"></div><h3 class="earnings-heading">Earnings calendar</h3><div id="earnings-list"></div></section>
+      </div>
+      </details>
+      <div class="chart-meta"><span id="interval-context">Daily candles and daily studies</span><span id="level-status" role="status"></span></div>
       <div class="chart-stage"><div id="daily-chart"></div><div id="chart-state" role="status">Select a ranked chart or enter a ticker.</div><div id="crosshair-info"></div></div>
       <section id="squeeze-panel" class="study-panel" aria-label="TTM Squeeze"><div class="study-heading"><h3 title="TTM-style: BB(20,2) inside modern KC(EMA20, ATR20 x 1.5); 20-period regression momentum">TTM Squeeze</h3><span id="squeeze-value">--</span><span>KC: EMA20 / ATR20 x 1.5</span><span><i class="dot on"></i>On <i class="dot off"></i>Off <i class="dot release"></i>Release</span><span id="squeeze-hover"></span></div><div id="squeeze-chart" class="study-chart"></div></section>
       <section id="atr-panel" class="study-panel" aria-label="ATR 14"><div class="study-heading"><h3>ATR (14)</h3><span id="atr-value">--</span><span id="atr-hover"></span></div><div id="atr-chart" class="study-chart atr-chart"></div></section>
       <div class="data-line"><span id="feed-label">Daily history</span><span id="earnings-state">Earnings dates not loaded</span><a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a></div>
       <section class="trade-plan" aria-label="Research trade plan"><div class="section-head"><h3>Research trade plan</h3><span id="plan-status">No chart selected</span></div><div id="trade-plan"></div></section>
-      <div class="review-bottom">
-        <section class="score-section"><div class="section-head"><h3>Chart score</h3><strong id="total-score">-- / 100</strong></div><div id="score-context" class="status">No chart selected</div><div id="score-breakdown"></div><ul id="risk-flags"></ul></section>
-        <section class="events-section"><div class="section-head"><h3>Recent signals</h3></div><div id="signal-events"></div><h3 class="earnings-heading">Earnings calendar</h3><div id="earnings-list"></div></section>
-      </div>
     </section>
   </main>
+  <dialog id="levels-dialog" aria-labelledby="levels-title">
+    <form id="level-form"><div class="section-head"><h2 id="levels-title">Price levels</h2><button id="close-levels" type="button" class="icon-button" aria-label="Close price levels" title="Close"><i data-lucide="x"></i></button></div>
+      <label for="level-price">Price</label><input id="level-price" type="number" min="0.0001" step="any" required>
+      <label for="level-note">Note</label><input id="level-note" maxlength="200" placeholder="Support from November consolidation" required>
+      <div id="level-error" role="alert"></div><div class="dialog-actions"><span>Saved in this browser</span><button id="save-level" type="submit"><i data-lucide="save"></i>Save level</button></div>
+      <div id="level-list"></div>
+    </form>
+  </dialog>
   <dialog id="watchlist-dialog" aria-labelledby="watchlist-title">
     <form id="watchlist-form"><div class="section-head"><h2 id="watchlist-title">Pinned watchlist</h2><button type="button" id="close-watchlist" class="icon-button" aria-label="Close watchlist" title="Close"><i data-lucide="x"></i></button></div>
       <label for="watchlist-input">Tickers in display order (up to 100)</label><textarea id="watchlist-input" rows="5" placeholder="AAPL, MSFT, NVDA" spellcheck="false"></textarea>
@@ -132,6 +149,7 @@
   </dialog>
   <script src="/static/technical-alerts.js?v=1"></script>
   <script src="/static/technical-watchlist.js?v=1"></script>
-  <script src="/static/technicals.js?v=5"></script>
+  <script src="/static/chart-tools.js?v=1"></script>
+  <script src="/static/technicals.js?v=6"></script>
 </body>
 </html>
