@@ -92,7 +92,11 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
     delete trade_plan.target_rule;
     trade_plan.reasons = ['No qualifying recent held signal with score at least 50.'];
   }
-  if (symbol === 'IPO') summary.chart_assessment = {available:false,score:null,reason:'Chart score needs 220 usable daily bars; 100 available.'};
+  if (symbol === 'IPO') {
+    summary.history_bars = 100;
+    summary.eligible = false;
+    summary.chart_assessment = {available:false,score:null,reason:'Chart score needs 220 usable daily bars; 100 available.'};
+  }
   const elliott = {available:true,as_of:visible.at(-2).time,direction:'bullish',phase:'Impulse through 3',retracement2_pct:50,extension3:1.6,
     degree:'Standard',sessions:260,evidence:{bullish:2,bearish:0,detail:'Standard wave 3; territory holds.'},
     degrees:[{degree:'Standard',available:true,direction:'bullish',phase:'Impulse through 3',swing_count:27,reason:'Territory holds.'},{degree:'Short',available:false,swing_count:46,reason:'No impulse.'}],
@@ -451,33 +455,51 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('101 requested'));
   assert.equal(await page.locator('#universe-select').inputValue(),'nasdaq100');
-  let watchFailure = false;
-  await page.route('**/api/technicals/scan', route => {
+  let watchFailure = false, watchDelay = false;
+  await page.route('**/api/technicals/scan', async route => {
     const tickers = route.request().postDataJSON().symbols.split(' ');
     if (tickers.some(s=>s.startsWith('Z'))) return route.fallback();
+    if (watchDelay) await new Promise(resolve=>setTimeout(resolve,700));
     if (watchFailure) return route.fulfill({status:503,json:{detail:'Watchlist feed unavailable.'}});
     const items = tickers.map(s=>fixture(s,1).summary);
     items.forEach(item=>{ if(item.symbol === 'NVDA') item.direction='bearish'; });
+    items.forEach(item=>{ if(item.symbol==='QQQ') Object.assign(item,{eligible:true,score:29,trigger:{label:'Price / 200'},readiness:{status:'unavailable',reasons:['No qualifying recent held signal with score at least 50.']}}); });
     return route.fulfill({json:{items}});
   });
+  await page.evaluate(()=>localStorage.setItem('kenny.daily.pinned.v1',JSON.stringify(['AAPL'])));
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Review entry'));
   await page.locator('#edit-watchlist').click();
   await page.locator('#watchlist-input').fill('BAD1');
   await page.locator('#watchlist-form button[type="submit"]').click();
   assert.match(await page.locator('#watchlist-error').innerText(),/valid tickers/);
-  await page.locator('#watchlist-input').fill('aapl, msft, NVDA, QQQ, aapl');
+  await page.locator('#watchlist-input').fill('aapl, msft, NVDA, QQQ, IPO, aapl');
+  await page.locator('[data-owned="NVDA"]').check();
+  watchDelay = true;
   await page.locator('#watchlist-form button[type="submit"]').click();
-  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Buy'));
-  assert.equal(await page.locator('.pinned-ticker').count(),4);
-  assert.match(await page.locator('[data-pinned-symbol="MSFT"]').innerText(),/Hold[\s\S]*Stop distance exceeds/);
-  assert.match(await page.locator('[data-pinned-symbol="NVDA"]').innerText(),/Sell/);
-  assert.match(await page.locator('[data-pinned-symbol="QQQ"]').innerText(),/Hold[\s\S]*Chart 35.0/);
+  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Loading'));
+  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Review entry'));
+  watchDelay = false;
+  assert.equal(await page.locator('.pinned-ticker').count(),5);
+  assert.match(await page.locator('[data-pinned-symbol="MSFT"]').innerText(),/Wait[\s\S]*Stop distance exceeds/);
+  assert.match(await page.locator('[data-pinned-symbol="NVDA"]').innerText(),/Owned[\s\S]*Review risk/);
+  assert.match(await page.locator('[data-pinned-symbol="QQQ"]').innerText(),/Wait[\s\S]*29.0[\s\S]*at least 50/);
+  assert.match(await page.locator('[data-pinned-symbol="QQQ"]').innerText(),/Loaded/);
+  assert.match(await page.locator('[data-pinned-symbol="IPO"]').innerText(),/More history[\s\S]*100 \/ 220 daily bars/);
+  await page.locator('#watchlist-view').selectOption('issues');
+  assert.equal(await page.locator('.pinned-ticker').count(),1);
+  await page.locator('#watchlist-view').selectOption('review');
+  assert.equal(await page.locator('.pinned-ticker').count(),2);
+  await page.locator('#watchlist-view').selectOption('all');
   await page.locator('[data-pinned-symbol="QQQ"]').click();
   await page.waitForFunction(()=>state.chartData?.symbol==='QQQ');
   assert.equal(await page.locator('#universe-select').inputValue(),'nasdaq100');
   await page.locator('#pin-current').click();
-  assert.equal(await page.locator('.pinned-ticker').count(),4);
+  assert.equal(await page.locator('.pinned-ticker').count(),5);
   await page.reload();
-  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Buy'));
+  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Review entry'));
+  assert.match(await page.locator('[data-pinned-symbol="NVDA"]').innerText(),/Owned[\s\S]*Review risk/);
+  assert(await page.locator('.pinned-score>b').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=26));
   for(const width of [1440,390,320]) {
     await page.setViewportSize({width,height:844});
     await page.evaluate(()=>window.scrollTo(0,600));
@@ -489,10 +511,11 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   watchFailure = true;
   await page.locator('#refresh-watchlist').click();
   await page.waitForFunction(()=>document.querySelector('#watchlist-status').textContent.includes('feed unavailable'));
-  assert(!/Buy|Sell/.test(await page.locator('#pinned-tickers').innerText()),'Failed refresh must clear prior actionable labels');
+  assert.match(await page.locator('#pinned-tickers').innerText(),/Data error/);
+  assert(!/Review entry|Review risk/.test(await page.locator('#pinned-tickers').innerText()),'Failed refresh must clear prior actionable labels');
   watchFailure = false;
   await page.locator('#refresh-watchlist').click();
-  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Buy'));
+  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Review entry'));
   await page.locator('#edit-watchlist').click();
   await page.locator('#watchlist-input').fill('');
   await page.locator('#watchlist-form button[type="submit"]').click();

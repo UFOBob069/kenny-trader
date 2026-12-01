@@ -379,12 +379,24 @@ chart. Removing a ticker from the editor removes its pin; an empty list clears
 all pins. It persists in browser local storage, not across devices.
 
 Each ticker opens its chart and refreshes its assessment once a minute while
-the page is visible. Buy/Sell require an eligible bullish/bearish conditional
-plan; Hold means wait, not advice to retain a position. Insufficient, stale, or
-failed data is unavailable. A Setup score is shown for eligible triggers;
+the page is visible. Review entry requires an eligible bullish conditional
+plan scoring at least 50. Wait distinguishes a loaded but under-threshold or
+blocked entry from Loading, Data error, Refresh needed and More history.
+Short-history tickers show their available bar count against the 220-bar minimum.
+A Setup score is shown for eligible triggers;
 otherwise Chart identifies the broader directional score. Provisional bars
 remain labeled. These are research labels, do not check holdings, do not place
 orders, and do not call an LLM.
+
+Mark tickers as Owned in the watchlist editor. This is a manual classification,
+not a broker-position connection. Bearish evidence on an owned ticker prompts
+Review risk even without a new entry trigger; this means examine the chart and
+your own risk limits, not automatically sell. Other owned tickers show Monitor
+or Bullish setup, never a claim that a position is safe to keep. Unmarked tickers
+remain Watch. Needs review filters entry-review and holding-risk prompts; Data /
+scoring issues isolates failed, stale, missing and incomplete assessments.
+The v2 local record preserves both ticker order and ownership labels atomically.
+Existing v1 ticker lists are read without loss and upgraded on the next save.
 ## First-session VWAP and score interpretation
 
 Select "First trading day available (IPO)" to accumulate VWAP from the earliest

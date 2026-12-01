@@ -51,15 +51,29 @@ nav [aria-current] { color:var(--text); box-shadow:0 2px var(--cyan); }
 .pinned-toolbar h2 { font-size:14px; }
 #watchlist-status { flex:1; min-width:0; color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #pinned-tickers { display:flex; gap:8px; overflow-x:auto; padding:5px 0; }
-.pinned-ticker { flex:0 0 220px; width:220px; height:112px; text-align:left; padding:7px 10px; overflow:hidden; }
-.pinned-head { display:flex; justify-content:space-between; gap:8px; }
-.pinned-head b { font-size:14px; }
-.pinned-head .hold { color:#edc66d; }
-.pinned-head .muted { color:var(--muted); }
-.pinned-score { display:block; font-size:11px; }
+.pinned-ticker { flex:0 0 266px; width:266px; height:144px; text-align:left; padding:7px 10px; overflow:hidden; color:var(--text); border-left:3px solid var(--line); }
+.pinned-ticker.needs-review.bullish { border-left-color:var(--green); }
+.pinned-ticker.needs-review.bearish { border-left-color:var(--red); }
+.pinned-head { display:flex; align-items:center; gap:6px; }
+.pinned-head b { font-size:15px; }
+.pinned-head strong { margin-left:auto; font-size:13px; }
+.pinned-role { font-size:10px; color:var(--muted); }
+.pinned-ticker.hold .pinned-head strong { color:#edc66d; }
+.pinned-ticker.muted .pinned-head strong { color:var(--muted); }
+.pinned-ticker.bullish .pinned-head strong { color:var(--green); }
+.pinned-ticker.bearish .pinned-head strong { color:var(--red); }
+.pinned-score { display:flex; align-items:center; gap:8px; height:43px; }
+.pinned-score>b { font-size:28px; font-weight:750; line-height:1.1; }
+.pinned-score>span { color:var(--muted); font-size:10px; line-height:1.35; }
 .pinned-reason { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:11px; height:32px; margin-top:2px; }
 .pinned-ticker small { font-size:10px; color:var(--muted); }
 .pinned-disclosure { color:var(--muted); font-size:10px; line-height:1.3; padding-block:2px; }
+.watchlist-summary { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px; color:var(--muted); flex-wrap:wrap; }
+.watchlist-summary select { font-size:11px; min-height:26px; padding:3px 6px; }
+#watchlist-roles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:4px 12px; max-height:220px; overflow:auto; margin-top:8px; }
+#watchlist-roles label { display:flex; align-items:center; gap:6px; padding:4px 0; }
+#watchlist-roles span { color:var(--muted); font-size:11px; }
+.watchlist-empty { padding:10px 0; color:var(--muted); }
 main { display:grid; grid-template-columns:320px minmax(0,1fr); min-height:calc(100vh - 54px); }
 .scanner { border-right:1px solid var(--line); display:flex; flex-direction:column; height:calc(100vh - var(--pinned-height, 0px)); position:sticky; top:var(--pinned-height, 0px); min-height:600px; }
 .section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 16px 8px; }
