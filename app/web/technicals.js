@@ -631,11 +631,13 @@ function moveSelection(delta) {
 }
 
 async function init() {
-  initTechnicalWatchlist({request, escapeHtml, selectSymbol:symbol => {
+  const openTicker = symbol => {
     state.reviewActive = false;
     renderRankings();
     selectSymbol(symbol);
-  }, currentSymbol:() => state.symbol});
+  };
+  const holdings = initTechnicalWatchlist({request, escapeHtml, selectSymbol:openTicker, currentSymbol:() => state.symbol});
+  initRadar({request, holdings, selectSymbol:openTicker, esc:escapeHtml});
   let reportGeneration = 0;
   async function loadOutcomes() {
     const gen = ++reportGeneration;

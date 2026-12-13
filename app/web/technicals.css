@@ -50,32 +50,62 @@ nav [aria-current] { color:var(--text); box-shadow:0 2px var(--cyan); }
 .pinned-toolbar { display:flex; align-items:center; gap:8px; min-height:32px; }
 .pinned-toolbar h2 { font-size:14px; }
 #watchlist-status { flex:1; min-width:0; color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#pinned-tickers { display:flex; gap:8px; overflow-x:auto; padding:5px 0; }
-.pinned-ticker { flex:0 0 266px; width:266px; height:144px; text-align:left; padding:7px 10px; overflow:hidden; color:var(--text); border-left:3px solid var(--line); }
-.pinned-ticker.needs-review.bullish { border-left-color:var(--green); }
-.pinned-ticker.needs-review.bearish { border-left-color:var(--red); }
+#watchlist-exit { width:100%; text-align:left; margin:4px 0; padding:5px 10px; background:#a61d35; border-color:#f77c89; color:white; font-weight:750; overflow-wrap:anywhere; }
+#watchlist-exit:hover { background:#c62940; }
+#pinned-tickers { display:flex; gap:14px; }
+#pinned-tickers[hidden], .pinned-watchlist:has(#pinned-tickers[hidden]) :is(.pinned-disclosure,#watchlist-view) { display:none; }
+#toggle-watchlist[aria-expanded=false] svg { transform:rotate(180deg); }
+.pin-group { flex:1 1 0; min-width:0; }
+.pin-group:has(.pinned-ticker:only-child):not(:only-child) { max-width:266px; }
+.pin-group h3 { font-size:12px; }
+.pin-group h3 span { color:var(--muted); font-weight:400; }
+.pin-strip { display:flex; gap:8px; overflow-x:auto; padding:4px 0; scrollbar-width:thin; }
+.pin-strip button:focus-visible { outline-offset:-2px; }
+.signal-bullish { --signal:#72e3b1; --signal-bg:#163e30; --signal-border:#397d60; }
+.signal-bearish { --signal:#ffadb1; --signal-bg:#54242d; --signal-border:#be5b69; }
+.signal-hold { --signal:#f3d477; --signal-bg:#3b351d; --signal-border:#81713d; }
+.signal-muted { --signal:#c1c9cc; --signal-bg:#24292c; --signal-border:#515c62; }
+.pinned-ticker { flex:0 0 266px; width:266px; height:144px; text-align:left; padding:7px 10px; overflow:hidden; color:var(--text); background:var(--signal-bg); border-color:var(--signal-border); border-left:5px solid var(--signal); }
+.pinned-ticker:hover { background:var(--signal-bg); border-color:var(--signal); box-shadow:inset 0 0 0 1px var(--signal); }
 .pinned-head { display:flex; align-items:center; gap:6px; }
 .pinned-head b { font-size:15px; }
-.pinned-head strong { margin-left:auto; font-size:13px; }
-.pinned-role { font-size:10px; color:var(--muted); }
-.pinned-ticker.hold .pinned-head strong { color:#edc66d; }
-.pinned-ticker.muted .pinned-head strong { color:var(--muted); }
-.pinned-ticker.bullish .pinned-head strong { color:var(--green); }
-.pinned-ticker.bearish .pinned-head strong { color:var(--red); }
+.pinned-head strong { margin-left:auto; font-size:12px; font-weight:800; text-transform:uppercase; color:var(--signal); }
 .pinned-score { display:flex; align-items:center; gap:8px; height:43px; }
-.pinned-score>b { font-size:28px; font-weight:750; line-height:1.1; }
-.pinned-score>span { color:var(--muted); font-size:10px; line-height:1.35; }
+.pinned-score>b { font-size:32px; font-weight:800; line-height:1.1; color:var(--signal); }
+.pinned-score>span { color:#c1c9cc; font-size:10px; line-height:1.35; }
 .pinned-reason { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:11px; height:32px; margin-top:2px; }
-.pinned-ticker small { font-size:10px; color:var(--muted); }
+.pinned-ticker small { font-size:10px; color:#c1c9cc; }
 .pinned-disclosure { color:var(--muted); font-size:10px; line-height:1.3; padding-block:2px; }
 .watchlist-summary { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px; color:var(--muted); flex-wrap:wrap; }
 .watchlist-summary select { font-size:11px; min-height:26px; padding:3px 6px; }
-#watchlist-roles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:4px 12px; max-height:220px; overflow:auto; margin-top:8px; }
+#watchlist-counts { display:flex; flex-wrap:wrap; gap:4px 12px; }
+.signal-count { color:var(--signal); font-weight:650; }
+.signal-count::before { content:''; display:inline-block; width:7px; height:7px; background:var(--signal); margin-right:5px; }
+#watchlist-roles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:4px 12px; max-height:260px; overflow:auto; margin-top:8px; }
 #watchlist-roles label { display:flex; align-items:center; gap:6px; padding:4px 0; }
+#watchlist-roles [hidden] { display:none; }
+.watchlist-position { min-width:0; border-bottom:1px solid var(--line); padding:4px 0; }
+.watchlist-stop { font-size:11px; color:var(--muted); }
+.watchlist-stop input { width:110px; min-width:0; padding:5px; }
 #watchlist-roles span { color:var(--muted); font-size:11px; }
 .watchlist-empty { padding:10px 0; color:var(--muted); }
+@media(max-width:700px) {
+  .pinned-watchlist { padding:4px 10px; }
+  #pinned-tickers { flex-direction:column; gap:0; }
+  .pin-group { flex:auto; }
+  .pin-strip { padding:2px 0; }
+  .pinned-ticker { height:105px; padding:4px 7px; }
+  .pinned-score { height:30px; }
+  .pinned-score>b { font-size:26px; }
+  .pinned-reason { height:29px; margin:0; line-height:14px; }
+  .pinned-ticker small { display:block; line-height:13px; }
+  .watchlist-summary { gap:2px; margin-block:3px; }
+  #watchlist-counts { font-size:10px; gap:2px 8px; }
+  .pinned-disclosure { font-size:9px; }
+}
 main { display:grid; grid-template-columns:320px minmax(0,1fr); min-height:calc(100vh - 54px); }
-.scanner { border-right:1px solid var(--line); display:flex; flex-direction:column; height:calc(100vh - var(--pinned-height, 0px)); position:sticky; top:var(--pinned-height, 0px); min-height:600px; }
+.scanner { border-right:1px solid var(--line); display:flex; flex-direction:column; height:calc(100vh - var(--pinned-height, 0px)); position:sticky; top:var(--pinned-height, 0px); min-height:0; overflow:auto; }
+@media(max-height:650px) { .pinned-watchlist:not(:has(#pinned-tickers[hidden])) { position:static; } .pinned-watchlist:not(:has(#pinned-tickers[hidden])) + main .scanner { top:0; height:100vh; } }
 .section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 16px 8px; }
 .icon-button { width:32px; height:32px; min-width:32px; padding:6px; display:inline-flex; align-items:center; justify-content:center; background:transparent; }
 .icon-button svg { width:17px; height:17px; }

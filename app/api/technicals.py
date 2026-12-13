@@ -10,6 +10,8 @@ from app.data.daily_research import DEFAULT_SYMBOLS, ET, DailyResearch, Research
 from app.engine.technical_alerts import AlertConfig, TechnicalAlerts
 from app.engine.technicals import SCORE_VERSION
 from app.engine.daily_outcomes import DailyOutcomes
+from app.engine.radar import MarketRadar
+from app.data.positioning import Positioning
 from app.data.index_universes import IndexUniverses
 from app.db.technical_alerts import AlertStorageError
 
@@ -18,6 +20,24 @@ research = DailyResearch()
 index_universes = IndexUniverses(research.http)
 alerts = TechnicalAlerts(research)
 outcomes = DailyOutcomes(research, index_universes)
+radar = MarketRadar(research)
+positioning = Positioning(research.http)
+
+
+@router.get('/radar')
+async def market_radar():
+    try:
+        return await radar.report()
+    except ResearchDataError as exc:
+        raise HTTPException(503, str(exc)) from None
+
+
+@router.get('/positioning/{kind}')
+async def market_positioning(kind: Literal['stocks', 'crypto']):
+    try:
+        return await positioning.report(kind)
+    except ResearchDataError as exc:
+        raise HTTPException(503, str(exc)) from None
 
 
 @router.get('/outcomes')

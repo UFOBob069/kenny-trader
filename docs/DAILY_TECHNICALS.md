@@ -371,6 +371,53 @@ matching next-session open and horizon close. Use split-adjusted prices. Excess
 return is stock minus SPY for bullish signals and SPY minus stock for bearish.
 These are research labels, not fills, stop/target simulations, or net returns.
 Small samples and overlapping market exposures do not establish predictive skill.
+## Market Radar
+
+Open Market Radar in Daily Technicals or use /technicals#radar. Research only.
+The radar and the technical alert inbox cannot place orders. The inbox now
+labels bullish/bearish setups separately from watchlist exit reviews.
+
+- Groups: 16 fixed, versioned, overlapping eight-name baskets (124 unique
+  tickers), independent of chart filters or index choices. Use completed
+  daily Alpaca history aligned to SPY through the prior session, not today's
+  partial volume. Require 25 matched bars and at least $1M mean prior
+  20-session dollar volume per stock, >=5 names and >=80% coverage per group.
+  IEX-only activity is not consolidated volume.
+- Breadth = percent above SMA20. Rank long and short separately by magnitude
+  of five-session change, then median excess return vs SPY. Building requires
+  >=20 percentage points of change and same-direction relative performance.
+  Confirmed requires persistence on the preceding session plus at least 30%
+  of members moving in that direction on >=1.5x normal volume. Member detail
+  includes daily range breaks, failed breaks and recent held peak-AVWAP
+  crosses. These contextual signals do not change the ranking or daily score.
+- Short interest: FINRA consolidated short interest, most recent reported
+  settlement in a 45-day window versus prior reported quantity. Display
+  settlement, not presumed publication dates. Changes across flagged splits
+  are suppressed; days-to-cover sentinels are not observations. The data can
+  lag and never enter replay. Reports are cached for an hour.
+- Crypto: Kraken linear perpetual analytics for PF_XBTUSD and PF_ETHUSD,
+  using aligned completed hourly closes. Compare spot and open interest
+  over 4h/24h, sum hourly relative funding and unsigned liquidation volume,
+  and check ending basis. Deribit inverse perpetuals show a separate, current
+  8h funding, USD open interest and mark/index premium snapshot. Do not add
+  quantities across venues. Missing values are not zero. Cache: five minutes.
+- Validation: replay up to 126 sessions with today's membership (selection
+  bias); separately capture observed flags using the durable outcomes store
+  at 06:00-08:59 ET polling every 30 minutes, or on pre-open/weekend reads.
+  No retrospective insertion for missed days. The first capture establishes
+  the initial state. Frozen member lists and separate side flags prevent
+  counting every refresh. Results are recalculated from currently available
+  split-adjusted history. Storage failures are reported separately from replay.
+- Measure the equal-weight group's excess return vs SPY from next open to
+  the 1st, 5th and 20th closes, negated for short signals. A miss is flat or
+  adverse; worst close uses the least favorable daily excess (capped at zero).
+  Comparison is the same-date set of mixed-basket stocks excluding members
+  of the flagged basket. Require complete member prices. Outcomes overlap and
+  are not independent. Lead is sessions to the first subsequent member close
+  outside its prior 20-session range on that side, excluding flags already
+  breaking. Not a comparison to archived news, a prediction or executable P&L.
+  Borrow costs, slippage and availability are not modeled.
+
 ## Pinned watchlist
 
 The top watchlist is independent of the scan universe, saved review picks, and
@@ -388,14 +435,39 @@ otherwise Chart identifies the broader directional score. Provisional bars
 remain labeled. These are research labels, do not check holdings, do not place
 orders, and do not call an LLM.
 
-Mark tickers as Owned in the watchlist editor. This is a manual classification,
-not a broker-position connection. Bearish evidence on an owned ticker prompts
-Review risk even without a new entry trigger; this means examine the chart and
-your own risk limits, not automatically sell. Other owned tickers show Monitor
-or Bullish setup, never a claim that a position is safe to keep. Unmarked tickers
-remain Watch. Needs review filters entry-review and holding-risk prompts; Data /
-scoring issues isolates failed, stale, missing and incomplete assessments.
-The v2 local record preserves both ticker order and ownership labels atomically.
+Owned and Watching scroll separately. Personal-stop breaches sort first in
+Owned, then completed technical exit reviews, preserving input order within
+each tier. Watching stays in input order. The red banner and counts cover all
+pins, even when filtered or collapsed. Select the banner to expand and isolate
+all current exits. Checks run only on visible page refreshes, not in the background.
+
+Whole-tile traffic colors and counts summarize the list without notifications:
+- Red: exit review for an Owned long position. Its latest daily bar close is at
+  or below a personal stop, OR an eligible bearish setup scores at least 50 with
+  a held trigger and an explicitly completed (non-provisional) daily bar.
+- Green: a bullish conditional entry plan scores at least 50, or an Owned stock
+  has bullish chart context scoring at least 50 without an eligible entry setup.
+  Holding firm describes technical evidence, not a guarantee of safety.
+- Amber: caution/wait, including weak or provisional bearish evidence, blocked
+  entries, and bearish setups on stocks not labeled Owned. A low score alone
+  never makes a tile red.
+- Gray: unknown, loading, failed, stale, or insufficient data/history.
+
+Mark tickers as Owned in the editor and optionally enter a personal stop price.
+This is a manual long-position label, not a broker connection or stop order.
+Stop checks use the latest daily-bar close returned by the feed, not intrabar lows
+or a continuous live quote. A breach remains red only while that price is at or
+below the stop; it is not a persistent execution/event log. Missing/stale data
+suppresses action colors, including stop checks. Require a snapshot fetched
+within 120 seconds and, during regular hours, a current-day bar with a trade
+within 15 minutes. Prior closes require premarket or closed status and a bar
+matching the latest SPY session within five calendar days. A valid current price can
+trigger a stop review even if a new listing lacks history for its full score.
+No orders, messages, or push notifications are sent by this watchlist.
+Needs review filters entry and exit prompts; Data / scoring issues isolates
+failed, stale, missing and incomplete assessments (including unscored stop breaches).
+The v2 local record atomically preserves ticker order, ownership, and optional
+`stops` keyed by ticker. Removing a ticker or its Owned label removes its stop.
 Existing v1 ticker lists are read without loss and upgraded on the next save.
 ## First-session VWAP and score interpretation
 

@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Daily Technicals | Kenny</title>
-  <link rel="stylesheet" href="/static/technicals.css?v=1">
+  <link rel="stylesheet" href="/static/technicals.css?v=3">
+  <link rel="stylesheet" href="/static/radar.css?v=1">
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/">Kenny</a>
-    <nav aria-label="Workspace"><a href="/">Morning VWAP</a><a href="/technicals" aria-current="page">Daily Technicals</a></nav>
+    <nav aria-label="Workspace"><a href="/">Morning VWAP</a><a href="/technicals" aria-current="page">Daily Technicals</a><a id="open-radar" href="#radar"><i data-lucide="radar"></i>Market Radar</a></nav>
     <span class="research-label">RESEARCH ONLY</span>
   </header>
   <section class="pinned-watchlist" aria-label="Pinned watchlist">
@@ -19,10 +20,12 @@
       <button id="edit-watchlist" class="icon-button" title="Edit pinned tickers" aria-label="Edit pinned tickers"><i data-lucide="list-plus"></i></button>
       <button id="pin-current" class="icon-button" title="Pin current chart" aria-label="Pin current chart"><i data-lucide="pin"></i></button>
       <button id="refresh-watchlist" class="icon-button" title="Refresh watchlist" aria-label="Refresh watchlist"><i data-lucide="refresh-cw"></i></button>
+      <button id="toggle-watchlist" class="icon-button" aria-controls="pinned-tickers" aria-expanded="true" title="Collapse watchlist" aria-label="Collapse watchlist"><i data-lucide="chevron-up"></i></button>
     </div>
-    <div class="watchlist-summary"><span id="watchlist-counts"></span><label class="sr-only" for="watchlist-view">Watchlist view</label><select id="watchlist-view"><option value="all">All tickers</option><option value="review">Needs review</option><option value="issues">Data / scoring issues</option></select></div>
+    <div role="status" aria-live="polite"><button id="watchlist-exit" type="button" hidden></button></div>
+    <div class="watchlist-summary"><span id="watchlist-counts"></span><label class="sr-only" for="watchlist-view">Watchlist view</label><select id="watchlist-view"><option value="all">All tickers</option><option value="exits">Exit reviews</option><option value="review">Needs review</option><option value="issues">Data / scoring issues</option></select></div>
     <div id="pinned-tickers" aria-label="Pinned stock assessments"></div>
-    <p class="pinned-disclosure">Research prompts, not orders. Owned is your label, not broker holdings. Scores are not win probabilities.</p>
+    <p class="pinned-disclosure">Manual holdings · Daily bars, not live stops · No orders or notifications</p>
   </section>
   <main>
     <aside class="scanner">
@@ -106,11 +109,29 @@
       <div id="level-list"></div>
     </form>
   </dialog>
+  <dialog id="radar-dialog" aria-labelledby="radar-title">
+    <div class="radar-fixed">
+    <header class="radar-header">
+      <div><h2 id="radar-title">Market Radar</h2><span id="radar-time"></span></div>
+      <button id="refresh-radar" class="icon-button" title="Refresh radar" aria-label="Refresh radar"><i data-lucide="refresh-cw"></i></button>
+      <button id="close-radar" class="icon-button" title="Close radar" aria-label="Close radar"><i data-lucide="x"></i></button>
+    </header>
+    <div id="radar-tabs" role="group" aria-label="Radar views">
+      <button data-radar="groups" aria-pressed="true">Groups</button>
+      <button data-radar="stocks" aria-pressed="false">Short interest</button>
+      <button data-radar="crypto" aria-pressed="false">Crypto</button>
+      <button data-radar="study" aria-pressed="false">Validation</button>
+    </div>
+    <button hidden id="radar-exit" type="button"></button>
+    </div>
+    <div id="radar-message" role="status"></div>
+    <div id="radar-body"></div>
+  </dialog>
   <dialog id="watchlist-dialog" aria-labelledby="watchlist-title">
     <form id="watchlist-form"><div class="section-head"><h2 id="watchlist-title">Pinned watchlist</h2><button type="button" id="close-watchlist" class="icon-button" aria-label="Close watchlist" title="Close"><i data-lucide="x"></i></button></div>
       <label for="watchlist-input">Tickers in display order (up to 100)</label><textarea id="watchlist-input" rows="5" placeholder="AAPL, MSFT, NVDA" spellcheck="false"></textarea>
       <div id="watchlist-roles" aria-label="Stocks you own"></div>
-      <p class="status">Saved in this browser. Separate from technical alert monitoring.</p>
+      <p class="status">Owned = long holding. Optional stops compare the latest daily bar to your price, not intraday lows. Saved only in this browser. No orders or notifications.</p>
       <div id="watchlist-error" role="alert"></div><div class="dialog-actions"><button type="submit"><i data-lucide="save"></i>Save watchlist</button></div>
     </form>
   </dialog>
@@ -144,14 +165,15 @@
     </form>
     <div id="alert-error" class="status error" role="alert"></div>
     <div id="alert-detail-status" class="status" role="status"></div>
-    <div class="alert-disclosure">Research only. SELL is a bearish setup, not an instruction to sell a holding. Scores are not win probabilities. IEX volume is not consolidated liquidity.</div>
+    <div class="alert-disclosure">Research setups, not holding exits. Scores are not win probabilities. IEX volume is not consolidated liquidity.</div>
     <details><summary>Watchlist status</summary><div id="alert-coverage"></div></details>
     <div class="section-head"><h3>Alert inbox</h3><div class="alert-inbox-tools"><button id="check-alerts" class="icon-button" title="Check alerts now" aria-label="Check alerts now"><i data-lucide="refresh-cw"></i></button><button id="read-alerts" class="icon-button" title="Mark displayed alerts read" aria-label="Mark displayed alerts read"><i data-lucide="check-check"></i></button></div></div>
     <div id="alert-feed" aria-label="Technical alert inbox"></div>
   </dialog>
-  <script src="/static/technical-alerts.js?v=1"></script>
-  <script src="/static/technical-watchlist.js?v=2"></script>
+  <script src="/static/technical-alerts.js?v=2"></script>
+  <script src="/static/radar.js?v=1"></script>
+  <script src="/static/technical-watchlist.js?v=4"></script>
   <script src="/static/chart-tools.js?v=1"></script>
-  <script src="/static/technicals.js?v=6"></script>
+  <script src="/static/technicals.js?v=7"></script>
 </body>
 </html>

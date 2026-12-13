@@ -284,6 +284,7 @@ class DailyResearch:
         order = {'conditional': 0, 'wait': 1, 'unavailable': 2}
         items.sort(key=lambda i: (order[i['readiness']['status']], -i['score'], i['symbol']))
         return dict(items=items, symbols=symbols, generated_at=datetime.now(timezone.utc).isoformat(),
+                    session=market_session(), benchmark_as_of=benchmark[-1]['time'] if benchmark else None,
                     feed=settings.alpaca_data_feed, earnings_status=calendar['status'], score_version=SCORE_VERSION,
                     current_day_count=sum(i['provisional'] for i in items), refresh_seconds=60,
                     review_date=max((i['as_of'] for i in items if i['as_of']), default=today.isoformat()))

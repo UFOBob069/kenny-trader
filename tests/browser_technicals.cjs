@@ -409,8 +409,8 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   assert.equal(alertData.config.symbols,'NVDA MSFT');
   assert.equal(alertData.config.minimum_score,65);
   assert.equal(await page.locator('#alert-count').innerText(),'2');
-  assert.match(await page.locator('#alert-feed').innerText(),/BUY setup/);
-  assert.match(await page.locator('#alert-feed').innerText(),/SELL setup/);
+  assert.match(await page.locator('#alert-feed').innerText(),/Bullish setup/);
+  assert.match(await page.locator('#alert-feed').innerText(),/Bearish setup/);
   assert.match(await page.locator('#alert-detail-status').innerText(),/Server checks every 60s/);
   await page.screenshot({path:path.join(output,'alerts-desktop.png')});
   for (const width of [390,320]) {
@@ -455,16 +455,21 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('101 requested'));
   assert.equal(await page.locator('#universe-select').inputValue(),'nasdaq100');
-  let watchFailure = false, watchDelay = false;
+  let watchFailure = false, watchDelay = false, extraExit = false;
   await page.route('**/api/technicals/scan', async route => {
     const tickers = route.request().postDataJSON().symbols.split(' ');
     if (tickers.some(s=>s.startsWith('Z'))) return route.fallback();
     if (watchDelay) await new Promise(resolve=>setTimeout(resolve,700));
     if (watchFailure) return route.fulfill({status:503,json:{detail:'Watchlist feed unavailable.'}});
     const items = tickers.map(s=>fixture(s,1).summary);
+    const stamp = new Date().toISOString();
+    for (const item of items) {
+      Object.assign(item.current_day,{fetched_at:stamp,trade_at:stamp});
+      if (extraExit && item.symbol==='MSFT') item.close=0.75;
+    }
     items.forEach(item=>{ if(item.symbol === 'NVDA') item.direction='bearish'; });
     items.forEach(item=>{ if(item.symbol==='QQQ') Object.assign(item,{eligible:true,score:29,trigger:{label:'Price / 200'},readiness:{status:'unavailable',reasons:['No qualifying recent held signal with score at least 50.']}}); });
-    return route.fulfill({json:{items}});
+    return route.fulfill({json:{items,session:'regular'}});
   });
   await page.evaluate(()=>localStorage.setItem('kenny.daily.pinned.v1',JSON.stringify(['AAPL'])));
   await page.reload();
@@ -475,19 +480,37 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   assert.match(await page.locator('#watchlist-error').innerText(),/valid tickers/);
   await page.locator('#watchlist-input').fill('aapl, msft, NVDA, QQQ, IPO, aapl');
   await page.locator('[data-owned="NVDA"]').check();
+  await page.locator('[data-stop="NVDA"]').fill('10000');
   watchDelay = true;
   await page.locator('#watchlist-form button[type="submit"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Loading'));
   await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Review entry'));
   watchDelay = false;
   assert.equal(await page.locator('.pinned-ticker').count(),5);
-  assert.match(await page.locator('[data-pinned-symbol="MSFT"]').innerText(),/Wait[\s\S]*Stop distance exceeds/);
-  assert.match(await page.locator('[data-pinned-symbol="NVDA"]').innerText(),/Owned[\s\S]*Review risk/);
-  assert.match(await page.locator('[data-pinned-symbol="QQQ"]').innerText(),/Wait[\s\S]*29.0[\s\S]*at least 50/);
+  assert.match(await page.locator('[data-pinned-symbol="MSFT"]').innerText(),/Wait[\s\S]*Stop distance exceeds/i);
+  assert.match(await page.locator('#pins-owned [data-pinned-symbol="NVDA"]').innerText(),/Stop breached/i);
+  assert.equal(await page.locator('#pins-watching button').count(),4);
+  assert.match(await page.locator('#watchlist-exit').innerText(),/NVDA · STOP BREACHED.*10,000.00/);
+  assert.equal(await page.locator('.pinned-ticker.signal-bearish').count(),1);
+  assert.equal(await page.locator('.pinned-ticker.signal-bullish').count(),1);
+  assert.equal(await page.locator('.pinned-ticker.signal-hold').count(),2);
+  assert.equal(await page.locator('.pinned-ticker.signal-muted').count(),1);
+  assert.match(await page.locator('#watchlist-counts').innerText(),/1 exit review[\s\S]*2 caution[\s\S]*1 constructive[\s\S]*1 unknown/);
+  const tileColors = await page.locator('.pinned-ticker').evaluateAll(es=>es.map(e=>getComputedStyle(e).backgroundColor));
+  assert.equal(new Set(tileColors).size,4,'All four states must have distinct whole-tile backgrounds');
+  assert.match(await page.locator('[data-pinned-symbol="QQQ"]').innerText(),/Wait[\s\S]*29.0[\s\S]*at least 50/i);
   assert.match(await page.locator('[data-pinned-symbol="QQQ"]').innerText(),/Loaded/);
-  assert.match(await page.locator('[data-pinned-symbol="IPO"]').innerText(),/More history[\s\S]*100 \/ 220 daily bars/);
+  assert.match(await page.locator('[data-pinned-symbol="IPO"]').innerText(),/More history[\s\S]*100 \/ 220 daily bars/i);
   await page.locator('#watchlist-view').selectOption('issues');
   assert.equal(await page.locator('.pinned-ticker').count(),1);
+  await page.locator('#toggle-watchlist').click();
+  assert.equal(await page.locator('#pinned-tickers').isVisible(),false);
+  assert.equal(await page.locator('#watchlist-exit').isVisible(),true);
+  await page.locator('#watchlist-exit').click();
+  assert.equal(await page.locator('#pins-owned').isVisible(),true);
+  assert.equal(await page.locator('#watchlist-view').inputValue(),'exits');
+  assert.equal(await page.locator('#pins-owned .signal-bearish').count(),1);
+  assert.equal(await page.locator('#pins-watching').count(),0);
   await page.locator('#watchlist-view').selectOption('review');
   assert.equal(await page.locator('.pinned-ticker').count(),2);
   await page.locator('#watchlist-view').selectOption('all');
@@ -498,10 +521,64 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   assert.equal(await page.locator('.pinned-ticker').count(),5);
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Review entry'));
-  assert.match(await page.locator('[data-pinned-symbol="NVDA"]').innerText(),/Owned[\s\S]*Review risk/);
+  assert.match(await page.locator('#pins-owned [data-pinned-symbol="NVDA"]').innerText(),/Stop breached/i);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('kenny.daily.pinned.v2')).stops.NVDA),10000);
+  const testGroups=['Semiconductors','Nuclear power','Gold miners','Crypto equities','Regional banks','Financials','Health care'].map((name,i)=>{
+    const side=i<3?1:i===6?0:-1;
+    return {name,side,stage:i===6?'Mixed':i%2?'Building':'Confirmed',previous:i%2?0:side,count:6,total:6,missing:[],
+      delta:50*side,excess:side*2.5,absolute:side*3.5,high:2,breadth:side>0?[1,2,4,3,4,4]:[5,4,4,3,1,2],
+      members:(i===0?['NVDA','AMD','MU','QCOM','INTC','AMAT']:['AAPL','MSFT','GOOG','META','AMZN','IBM']).map(symbol=>
+        ({symbol,ret:side*3.5,excess:side*2.5,volume:1.75,above:side>0,breakout:side,context:['AVWAP loss (5D)']}))};
+  });
+  const studies=[1,-1].flatMap(side=>[1,5,20].map(horizon=>({side,horizon,n:5,median:1.4,wins:3,misses:2,controls:5,
+    control:0.2,eligible:4,breaks:2,lead:1,adverse:-1,reversals:3,pending:1,missing:0})));
+  await page.route('**/api/technicals/radar',route=>route.fulfill({json:{groups:testGroups,feed:'iex',as_of:'2026-12-11',
+    since:'2026-06-12',captured:2,storage:true,replay:studies,forward:studies.map(r=>({...r,n:0}))}}));
+  await page.route('**/api/technicals/positioning/stocks',route=>route.fulfill({json:{as_of:'2026-11-30',total:2,
+    items:['NVDA','AAPL'].map((symbol,i)=>({symbol,delta:i?-7:8,cover:2.4,shares:135662234,date:'2026-11-30'}))}}));
+  await page.route('**/api/technicals/positioning/crypto',route=>route.fulfill({json:{as_of:'2026-12-11T13:00:00Z',
+    assets:['BTC','ETH'].map(coin=>({coin,windows:[4,24].map(hours=>({hours,label:'Bearish pressure',spot:-1.25,oi:5.525,funding:-0.0003,liquidations:3.2,basis:-0.01}))}))}}));
+  await page.locator('#open-radar').click();
+  await page.waitForSelector('.radar-group');
+  assert.equal(await page.locator('.radar-group').count(),6);
+  assert.match(await page.locator('#radar-exit').innerText(),/NVDA/);
+  assert.match(await page.locator('.radar-group').first().innerText(),/Own: NVDA/);
+  await page.locator('#radar-all').check();
+  assert.equal(await page.locator('.radar-group').count(),7);
+  await page.locator('#radar-all').uncheck();
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:844});
+    for (const [tab,wait] of [['groups','.radar-group'],['stocks','#radar-stocks'],['crypto','.crypto-grid'],['study','#radar-horizon']]) {
+      await page.locator('[data-radar="'+tab+'"]').click();
+      await page.waitForSelector(wait);
+      assert(await page.locator('#radar-dialog').evaluate(e=>e.scrollWidth<=e.clientWidth),'Radar overflow '+tab+' '+width);
+      await page.screenshot({path:path.join(output,'radar-'+tab+'-'+width+'.png')});
+      if(tab==='stocks'){
+        await page.locator('#short-order').selectOption('owned');
+        assert.equal(await page.locator('#radar-stocks button').count(),1);
+        await page.locator('#short-order').selectOption('up');
+      }
+      if(tab==='study'){
+        await page.locator('#radar-sample').selectOption('forward');
+        assert.match(await page.locator('#radar-body').innerText(),/No mature/);
+        await page.locator('#radar-sample').selectOption('replay');
+      }
+    }
+  }
+  await page.locator('[data-radar="groups"]').click();
+  await page.locator('.radar-group summary').first().click();
+  assert(await page.locator('#radar-dialog').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await page.screenshot({path:path.join(output,'radar-detail-320.png')});
+  await page.locator('[data-chart="AMD"]').first().click();
+  await page.waitForFunction(()=>state.chartData?.symbol==='AMD');
+  await page.locator('#open-radar').click();
+  await page.locator('#radar-exit').click();
+  assert.equal(await page.locator('#watchlist-view').inputValue(),'exits');
+  await page.locator('#watchlist-view').selectOption('all');
   assert(await page.locator('.pinned-score>b').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=26));
   for(const width of [1440,390,320]) {
     await page.setViewportSize({width,height:844});
+    await page.waitForFunction(()=>document.documentElement.scrollWidth <= innerWidth);
     await page.evaluate(()=>window.scrollTo(0,600));
     const bounds = await page.locator('.pinned-watchlist').boundingBox();
     assert(Math.abs(bounds.y)<1,'Watchlist should remain pinned while scrolling');
@@ -511,11 +588,37 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   watchFailure = true;
   await page.locator('#refresh-watchlist').click();
   await page.waitForFunction(()=>document.querySelector('#watchlist-status').textContent.includes('feed unavailable'));
-  assert.match(await page.locator('#pinned-tickers').innerText(),/Data error/);
-  assert(!/Review entry|Review risk/.test(await page.locator('#pinned-tickers').innerText()),'Failed refresh must clear prior actionable labels');
+  assert.match(await page.locator('#pinned-tickers').innerText(),/Data error/i);
+  assert(!/Review entry|Review exit|Stop breached/i.test(await page.locator('#pinned-tickers').innerText()),'Failed refresh must clear prior actionable labels');
+  assert.equal(await page.locator('.pinned-ticker.signal-muted').count(),5);
+  assert.equal(await page.locator('#watchlist-exit').isVisible(),false);
   watchFailure = false;
   await page.locator('#refresh-watchlist').click();
   await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="AAPL"]')?.textContent.includes('Review entry'));
+  await page.locator('#edit-watchlist').click();
+  assert.equal(await page.locator('[data-stop="NVDA"]').inputValue(),'10000');
+  await page.locator('[data-owned="MSFT"]').check();
+  await page.locator('[data-stop="MSFT"]').fill('1');
+  extraExit = true;
+  await page.locator('#watchlist-form button[type="submit"]').click();
+  await page.waitForFunction(()=>document.querySelector('#watchlist-exit').textContent.includes('+1 more'));
+  await page.locator('#watchlist-exit').click();
+  assert.equal(await page.locator('#pins-owned button').count(),2);
+  await page.locator('#watchlist-view').selectOption('all');
+  extraExit = false;
+  await page.locator('#edit-watchlist').click();
+  await page.locator('[data-owned="MSFT"]').uncheck();
+  await page.locator('[data-stop="NVDA"]').fill('1');
+  await page.locator('#watchlist-form button[type="submit"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-pinned-symbol="NVDA"]')?.textContent.includes('Caution'));
+  assert.equal(await page.locator('.pinned-ticker.signal-bearish').count(),0);
+  await page.locator('#edit-watchlist').click();
+  await page.locator('[data-owned="NVDA"]').uncheck();
+  assert.equal(await page.locator('[data-stop="NVDA"]').isVisible(),false);
+  await page.locator('#watchlist-form button[type="submit"]').click();
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('kenny.daily.pinned.v2')).stops),{});
+  assert.equal(await page.locator('#pins-owned').count(),0);
+  assert.equal(await page.locator('#pins-watching button').count(),5);
   await page.locator('#edit-watchlist').click();
   await page.locator('#watchlist-input').fill('');
   await page.locator('#watchlist-form button[type="submit"]').click();

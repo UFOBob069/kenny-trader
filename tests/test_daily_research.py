@@ -221,6 +221,8 @@ async def test_chart_scan_indicators_and_plan_use_the_same_current_bar(monkeypat
     chart = await client.chart('AAPL', 1, anchor='custom', anchor_date=day.isoformat())
     scan = await client.scan(['AAPL'])
     summary = chart['summary']
+    assert scan['session'] == 'regular'
+    assert scan['benchmark_as_of'] == summary['as_of']
     assert scan['items'][0] == summary
     if snapshot_failure:
         assert chart['bars'][-1]['time'] == '2026-10-18'
