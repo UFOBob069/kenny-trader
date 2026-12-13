@@ -5,7 +5,13 @@ import pytest
 
 from app.data.daily_research import ResearchDataError
 from app.data.positioning import Positioning, crypto_windows, series, short_interest
-from app.engine.radar import context, features, pressure, first_flags, replay, study, MarketRadar
+from app.engine.radar import MEMBERS, SYMBOLS, context, features, pressure, first_flags, replay, study, MarketRadar
+
+
+def test_basket_membership_has_no_within_group_duplicates():
+    assert len(SYMBOLS) == 125
+    assert len(MEMBERS) == 16
+    assert all(len(names) == len(set(names)) == 8 for names in MEMBERS.values())
 
 
 def bars(count=90, drift=0):

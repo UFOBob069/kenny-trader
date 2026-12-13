@@ -377,7 +377,7 @@ Open Market Radar in Daily Technicals or use /technicals#radar. Research only.
 The radar and the technical alert inbox cannot place orders. The inbox now
 labels bullish/bearish setups separately from watchlist exit reviews.
 
-- Groups: 16 fixed, versioned, overlapping eight-name baskets (124 unique
+- Groups: 16 fixed, versioned, overlapping eight-name baskets (125 unique
   tickers), independent of chart filters or index choices. Use completed
   daily Alpaca history aligned to SPY through the prior session, not today's
   partial volume. Require 25 matched bars and at least $1M mean prior

@@ -14,7 +14,7 @@ from app.db.daily_outcomes import OutcomeStore
 from app.engine.anchored_vwap import anchored_vwap
 
 log = logging.getLogger(__name__)
-VERSION = 'v1-20261212'
+VERSION = 'v2-20261212'
 # Fixed research baskets, not representations of full indexes or historical membership.
 BASKETS = {
     'Technology': 'AAPL MSFT NVDA AVGO ORCL CRM IBM ADBE',
@@ -29,7 +29,7 @@ BASKETS = {
     'Materials': 'LIN SHW FCX NEM NUE APD DOW DD',
     'Real estate': 'PLD AMT EQIX WELL SPG O CCI PSA',
     'Semiconductors': 'NVDA AMD AVGO MU QCOM INTC AMAT LRCX',
-    'Regional banks': 'MTB FITB RF HBAN KEY ZION WAL CMA',
+    'Regional banks': 'MTB FITB RF HBAN KEY ZION WAL EWBC',
     'Crypto equities': 'COIN MSTR HOOD MARA RIOT CLSK HUT IREN',
     'Nuclear power': 'CEG VST CCJ BWXT LEU OKLO SMR UEC',
     'Gold miners': 'NEM AEM KGC AU GFI FNV WPM HMY',
