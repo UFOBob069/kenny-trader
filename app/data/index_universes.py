@@ -43,6 +43,12 @@ def membership(key, response, today):
             item = dict(zip(fields, row))
             if item['Asset Class'].strip() != 'Equity' or item[weight_col].strip() in ('-', ''):
                 continue
+            # IVV groups warrants and unlisted residuals under Equity. Older
+            # exports omit Type/Exchange; keep rounded 0.00% listed shares.
+            if item.get('Type', 'EQUITY').strip().upper() != 'EQUITY':
+                continue
+            if item.get('Exchange', '').strip().upper().startswith('NO MARKET'):
+                continue
             symbol = re.sub(r'^([A-Z]+)[ /-]([A-Z])$', r'\1.\2', item['Ticker'].strip().upper())
             symbols.append(symbol)
             total += float(item[weight_col])

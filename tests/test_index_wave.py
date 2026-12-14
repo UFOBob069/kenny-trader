@@ -27,6 +27,22 @@ def test_ivv_classes_and_complete_holdings():
             membership('sp500', httpx.Response(200,text=invalid), date(2026,11,7))
 
 
+def test_ivv_filters_warrants_and_unlisted_residuals_before_ticker_validation():
+    header = ('iShares Core S&P 500 ETF\nFund Holdings as of,"Dec 11, 2026"\n'
+              'Ticker,Type,Asset Class,Weight (%),Exchange\n')
+    text = header + ''.join(f'{s},EQUITY,Equity,0.2,NYSE\n' for s in symbols(500))
+    text += ('SKYD,EQUITY,Equity,0.01,NYSE\n'
+             'SKYD/WS US,WARRANT,Equity,0.00,NYSE\n'
+             'HOLX,EQUITY,Equity,0.00,NO MARKET (E.G. UNLISTED)\n'
+             'BRK B,EQUITY,Equity,0.20,NYSE\n'
+             'BF B,EQUITY,Equity,0.00,NYSE\n')
+    today = date(2026, 12, 14)
+    parsed = membership('sp500', httpx.Response(200, text=text), today)
+    assert parsed['symbols'] == sorted(symbols(500) + ['SKYD', 'BRK.B', 'BF.B'])
+    with pytest.raises(ValueError, match='Unexpected or duplicate'):
+        membership('sp500', httpx.Response(200, text=text.replace('WARRANT', 'EQUITY')), today)
+
+
 def test_nasdaq_requires_complete_dated_membership():
     data = dict(totalrecords=101,date='Nov 6, 2026',data={'rows':[{'symbol':s} for s in symbols(101)]})
     get = lambda: membership('nasdaq100',httpx.Response(200,json={'data':data}),date(2026,11,7))

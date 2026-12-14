@@ -12,7 +12,8 @@ The scanner and alert watchlist have separate limits. The default scanner uses
 the [Nasdaq-100 member list](https://api.nasdaq.com/api/quote/list-type/nasdaq100).
 S&P 500 coverage uses [IVV issuer holdings](https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf/latest-holdings.csv),
 an ETF equity proxy, not a licensed index file. Multiple share classes are kept;
-cash, derivatives and unweighted residuals are excluded. The original 62-name
+cash, warrants, other derivatives and unlisted residuals are excluded. A listed
+equity with a rounded 0.00% weight is still eligible. The original 62-name
 starter and saved custom lists remain available. Membership is checked hourly,
 must be dated within seven days, and fails visibly rather than substituting the
 starter list. Index scans run in batches of 25 on page load/manual refresh and
