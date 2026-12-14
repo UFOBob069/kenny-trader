@@ -167,8 +167,8 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
       data = fixture(symbol,Number(url.searchParams.get('years')),url.searchParams.get('anchor') || 'swing_high',url.searchParams.get('anchor_date'));
       if (symbol==='BASE') {
         data.summary.close=170;
-        data.bars.slice(-61).forEach((bar,i)=>{
-          const close = [170,172,170,168][i%4];
+        data.bars.slice(-121).forEach((bar,i)=>{
+          const close = [170,172,170,168][i%4] - (i<60 ? 20 : 0);
           Object.assign(bar,{close,open:close-.5,low:close-1,high:close+1});
         });
       }
@@ -733,8 +733,37 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.locator('#range-lower').scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.querySelector('.chart-meta').scrollIntoView({block:'center'}));
   await page.screenshot({path:path.join(output,'range-1440.png')});
+  const history = page.locator('#range-history');
+  assert.equal(await history.inputValue(),'recent');
+  const past = await history.locator('optgroup option').nth(1).getAttribute('value');
+  await history.selectOption('all');
+  await history.selectOption(past);
+  assert.match(await page.locator('#range-status').innerText(),/Past/);
+  assert.match(await page.locator('#range-lower').innerText(),/147.00/);
+  await page.locator('#focus-range').click();
+  await page.waitForFunction(to=>chart.timeScale().getVisibleLogicalRange().to < to-50,focused.to);
+  await page.waitForFunction(()=>{
+    const counts = [0,0,0,0];
+    for (const canvas of document.querySelectorAll('#daily-chart canvas')) {
+      const w = canvas.width;
+      if (w<300 || canvas.height<100) continue;
+      const d = canvas.getContext('2d').getImageData(0,0,w,canvas.height).data;
+      for (let i=0;i<d.length;i+=4) {
+        const x = (i/4)%w;
+        if (x>w*.1 && x<w*.9) continue;
+        const side = x>w*.5 ? 2 : 0;
+        if (d[i]===98 && d[i+1]===222 && d[i+2]===216) counts[side]++;
+        if (d[i]===255 && d[i+1]===172 && d[i+2]===120) counts[side+1]++;
+      }
+    }
+    return counts.every(count=>count>10);
+  });
   await page.locator('[data-interval="1W"]').click();
+  assert.equal(await history.inputValue(),past);
+  assert.match(await page.locator('#range-upper').innerText(),/153.00/);
+  await history.selectOption('current');
   assert.match(await page.locator('#range-lower').innerText(),/167.00/);
+  await history.selectOption('recent');
   await page.locator('#focus-range').click();
   await page.waitForFunction(()=>{
     const r=chart.timeScale().getVisibleLogicalRange();

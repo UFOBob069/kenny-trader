@@ -36,6 +36,8 @@ nav [aria-current] { color:var(--text); box-shadow:0 2px var(--cyan); }
 #level-status:empty,.range-readout:has(#range-status:empty) { display:none; }
 #range-lower { color:#62ded8; }
 #range-upper { color:#ffac78; }
+#range-history { width:154px; padding:4px; font-size:12px; min-height:30px; }
+#range-hover:not(:empty) { position:absolute; bottom:36px; left:10px; padding:4px 7px; background:#141617ed; color:var(--text); max-width:calc(100% - 95px); font-size:12px; pointer-events:none; z-index:2; }
 .range-readout button { font-weight:600; border-color:transparent; font-variant-numeric:tabular-nums; }
 #range-actions:not([hidden]) { display:flex; align-items:center; gap:4px; }
 #focus-range { display:inline-flex; align-items:center; justify-content:center; padding:4px; border-color:var(--line); }

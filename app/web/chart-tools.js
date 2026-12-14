@@ -29,14 +29,14 @@ function weeklyChartData(data) {
     elliott:data.elliott ? {...data.elliott,pivots:sample(data.elliott.pivots)} : null};
 }
 
-function detectTradingRange(bars) {
+function detectTradingRange(bars, end = bars.length) {
   // Test the latest price against an already established range. Today's
   // wick or breakout must not move the boundaries it is being tested against.
-  const latest = bars.at(-1);
+  const latest = bars[end-1];
   if (!Number.isFinite(latest?.close) || latest.close <= 0) return null;
   for (const days of [60,40,20]) {
-    if (bars.length <= days) continue;
-    const sample = bars.slice(-days-1,-1);
+    if (end <= days) continue;
+    const sample = bars.slice(end-days-1,end-1);
     if (sample.some(b=>![b.high,b.low,b.close].every(Number.isFinite) ||
       b.low<=0 || b.high<b.close || b.low>b.close)) continue;
     const upper = Math.max(...sample.map(b=>b.high)), lower = Math.min(...sample.map(b=>b.low));
@@ -58,12 +58,31 @@ function detectTradingRange(bars) {
   return null;
 }
 
-function initRangeLines({chart,openLevel,price,saved,persist}) {
+function tradingRangeHistory(bars) {
+  // Walk back by one base at a time, not one overlapping range per candle.
+  // The test candle can also be the first bar of the following base.
+  const ranges = [];
+  for (let end=bars.length; end>=21;) {
+    const range = detectTradingRange(bars,end);
+    if (!range) { end--; continue; }
+    ranges.push(range);
+    end -= range.days;
+  }
+  return ranges;
+}
+
+function initRangeLines({chart,candles,openLevel,price,saved,persist}) {
   const toggle = document.getElementById('auto-range');
   const status = document.getElementById('range-status');
+  const history = document.getElementById('range-history');
   const preference = 'kenny.daily.autoRange';
+  const historyKey = 'kenny.daily.rangeHistory';
+  const modes = ['recent','all','current'];
+  let mode = saved(historyKey,'recent');
+  if (!modes.includes(mode)) mode = 'recent';
   toggle.checked = saved(preference,true) !== false;
   let active = null, weekly = false, provisional = false, empty = '';
+  let ranges = [], lines = [], latest = null, selected = '', source = null;
   const displayTime = day => weekly ? weekStart(day) : day;
   document.getElementById('focus-range').onclick = () => {
     if (!active || !toggle.checked) return;
@@ -80,31 +99,92 @@ function initRangeLines({chart,openLevel,price,saved,persist}) {
   const edges = ['lower','upper'].map((key,i)=>{
     const button = document.getElementById('range-'+key);
     const label = i ? 'Resistance' : 'Support';
-    const series = chart.addLineSeries({color:i?'#ffac78':'#62ded8',lineWidth:2,lineStyle:2,
-      priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
     button.onclick = () => {
-      if (active && toggle.checked) openLevel(active[key],label+' · '+active.days+'-session range from '+active.start);
+      if (active && toggle.checked) openLevel(active[key],label+' · '+active.days+'-session range from '+active.start+' to '+active.end);
     };
-    return {button,label,series,key};
+    return {button,label,key,color:i?'#ffac78':'#62ded8',
+      muted:i?'rgba(255,172,120,0.78)':'rgba(98,222,216,0.78)'};
   });
   function render() {
-    const show = active && toggle.checked;
-    document.getElementById('range-actions').hidden = !show;
-    for (const {button,label,series,key} of edges) {
-      const points = show ? [active.start,active.end].map(time=>({time:displayTime(time),value:active[key]})) : [];
-      series.setData(points);
-      button.textContent = show ? label+' $'+price(active[key]) : '';
+    hover.textContent = '';
+    for (const line of lines) candles.removePriceLine(line.handle);
+    lines = [];
+    history.hidden = !toggle.checked || !ranges.length;
+    let visible = ranges;
+    if (!toggle.checked) visible = [];
+    else if (selected) visible = ranges.filter(r=>r.end===selected);
+    else if (mode === 'current') visible = ranges.filter(r=>r.end===latest);
+    else if (mode === 'recent') visible = ranges.slice(0,3);
+    active = visible[0];
+    document.getElementById('range-actions').hidden = !active;
+    for (const {button,label,key} of edges) {
+      button.textContent = active ? label+' $'+price(active[key]) : '';
     }
-    status.textContent = !toggle.checked ? '' : show ?
-      active.position+' · '+active.days+' sessions'+(provisional?' · Provisional':'') : empty;
-    status.title = show ? 'Range since '+active.start : '';
+    // One full-width overlay per price. Newer observations take precedence
+    // when a later consolidation retests the same level.
+    const drawn = new Set();
+    for (const range of visible) {
+      const primary = range === active;
+      for (const {key,color,muted,label} of edges) {
+        const value = range[key];
+        if (drawn.has(value)) continue;
+        drawn.add(value);
+        const handle = candles.createPriceLine({price:value,axisLabelVisible:false,
+          color:primary ? color : muted,lineWidth:primary?2:1,lineStyle:2});
+        lines.push({handle,range,value,label});
+      }
+    }
+    status.title = active ? active.start+' to '+active.end+' · '+active.days+' sessions' : '';
+    if (!toggle.checked) status.textContent = '';
+    else if (!active) status.textContent = empty;
+    else if (active.end !== latest) status.textContent = 'Past range ending '+active.end+' · '+active.days+' sessions';
+    else status.textContent = active.position+' · '+active.days+' sessions'+(provisional?' · Provisional':'');
+  }
+  const hover = document.getElementById('range-hover');
+  chart.subscribeCrosshairMove(event=>{
+    let closest = null, distance = 6;
+    if (event.point) for (const line of lines) {
+      const y = candles.priceToCoordinate(line.value);
+      if (y == null || Math.abs(y-event.point.y)>=distance) continue;
+      distance = Math.abs(y-event.point.y);
+      closest = line;
+    }
+    hover.textContent = closest ? closest.label+' $'+price(closest.value)+' · '+closest.range.start+' to '+closest.range.end : '';
+  });
+  history.onchange = () => {
+    if (modes.includes(history.value)) {
+      mode = history.value;
+      selected = '';
+      persist(historyKey,mode);
+    } else {
+      selected = history.value;
+    }
+    render();
+  };
+  function updateChoices() {
+    const dates = document.createElement('optgroup');
+    dates.label = 'Isolate a range';
+    for (const r of ranges) {
+      const option = new Option('From '+r.start,r.end);
+      option.title = r.start+' to '+r.end+' · $'+price(r.lower)+' – $'+price(r.upper);
+      dates.append(option);
+    }
+    history.replaceChildren(new Option('Recent ranges ('+Math.min(3,ranges.length)+')','recent'),
+      new Option('All ranges ('+ranges.length+')','all'),new Option('Current only','current'),dates);
+    if (!ranges.some(r=>r.end===selected)) selected = '';
+    history.value = selected || mode;
   }
   toggle.onchange = () => {persist(preference,toggle.checked);render();};
   return (data,interval) => {
-    active = data ? detectTradingRange(data.bars) : null;
+    if (source !== data?.bars) {
+      source = data?.bars;
+      ranges = source ? tradingRangeHistory(source) : [];
+      latest = source?.at(-1)?.time;
+      updateChoices();
+    }
     weekly = interval === '1W';
     provisional = data?.summary?.provisional;
-    empty = !data ? '' : data.bars.length<21 ? 'Range needs 21 daily bars' : 'No clear range';
+    empty = !data ? '' : data.bars.length<21 ? 'Range needs 21 daily bars' : 'No current range';
     render();
   };
 }
@@ -214,4 +294,4 @@ function initPriceLevels({chart,candles,symbol,esc}) {
   return {redraw,disarm,open};
 }
 
-if (typeof module !== 'undefined') module.exports = {weekStart,weeklyChartData,detectTradingRange};
+if (typeof module !== 'undefined') module.exports = {weekStart,weeklyChartData,detectTradingRange,tradingRangeHistory};

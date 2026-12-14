@@ -414,7 +414,7 @@ function initChart() {
   }
   createStudyPanels();
   priceLevels = initPriceLevels({chart,candles,symbol:()=>state.symbol,esc:escapeHtml});
-  drawRange = initRangeLines({chart,openLevel:priceLevels.open,price,saved,persist});
+  drawRange = initRangeLines({chart,candles,openLevel:priceLevels.open,price,saved,persist});
   new ResizeObserver(entries => {
     const {width,height} = entries[0].contentRect;
     if (width && height) chart.resize(width,height);

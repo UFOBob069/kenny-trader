@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {weekStart,weeklyChartData,detectTradingRange} = require('../app/web/chart-tools.js');
+const {weekStart,weeklyChartData,detectTradingRange,tradingRangeHistory} = require('../app/web/chart-tools.js');
 const {scoreLedger} = require('../app/web/technicals.js');
 
 function sideways(n) {
@@ -22,6 +22,21 @@ test('range uses the longest retested base without moving the boundary for today
   const rows=sideways(61);
   rows[28].high=160;
   assert.equal(detectTradingRange(rows).days,20);
+});
+
+test('history separates bases and tests each against its own next candle', () => {
+  const rows = sideways(121);
+  for (const row of rows.slice(60)) {
+    for (const field of ['low','high','close']) row[field] += 20;
+  }
+  assert.deepEqual(tradingRangeHistory(rows),[
+    {days:60,lower:117,upper:123,start:60,end:120,position:'In range'},
+    {days:60,lower:97,upper:103,start:0,end:60,position:'Above range'}
+  ]);
+  for (let i=121;i<180;i++) rows.push({time:i,high:i+6,low:i+1,close:i+3});
+  assert.equal(detectTradingRange(rows),null);
+  assert.equal(tradingRangeHistory(rows).at(-1).end,60);
+  assert.deepEqual(tradingRangeHistory(sideways(20)),[]);
 });
 
 test('short, trending, one-touch, invalid and flat histories do not get range lines', () => {
