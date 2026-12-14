@@ -117,6 +117,7 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.waitForFunction(()=>document.querySelector('#scan-status').textContent.includes('configure Alpaca'));
   assert.match(await page.locator('#chart-state').innerText(),/not configured/);
   let delay = false;
+  let pendingCalendar;
   let chartFailure = false;
   let alertFailure = false;
   const alertData = {config:{symbols:'',enabled:false,minimum_score:60,direction:'both',mode:'intraday'},
@@ -174,6 +175,7 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
     }
     if (endpoint.includes('/earnings/')) {
       const symbol = endpoint.split('/').at(-1);
+      if (symbol==='BASE' && pendingCalendar) await pendingCalendar;
       const chart = fixture(symbol,Number(url.searchParams.get('years')));
       data = {status:'available',message:'Synthetic test dates',events:[
         {symbol,date:chart.bars.at(-120).time,hour:'amc',status:'historical'},
@@ -708,6 +710,8 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   assert.match(await page.locator('#level-list').innerText(),/No saved lines/);
   await page.locator('#close-levels').click();
   await page.setViewportSize({width:1440,height:1000});
+  let releaseCalendar;
+  pendingCalendar = new Promise(resolve=>{releaseCalendar=resolve;});
   await page.locator('#symbol-input').fill('BASE');
   await page.locator('#symbol-input').press('Enter');
   await page.waitForFunction(()=>state.chartData?.symbol==='BASE');
@@ -719,6 +723,13 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
     const r=chart.timeScale().getVisibleLogicalRange();
     return r.to-r.from<81 && r.to-r.from>60;
   });
+  const focused = await page.evaluate(()=>chart.timeScale().getVisibleLogicalRange());
+  releaseCalendar();
+  await page.waitForFunction(()=>document.querySelector('#earnings-state').textContent.includes('3 dates'));
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const afterCalendar = await page.evaluate(()=>chart.timeScale().getVisibleLogicalRange());
+  assert(Math.abs(afterCalendar.from-focused.from)<0.1 && Math.abs(afterCalendar.to-focused.to)<0.1,
+    'Late earnings must not reset range zoom');
   await page.locator('#range-lower').scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.querySelector('.chart-meta').scrollIntoView({block:'center'}));
   await page.screenshot({path:path.join(output,'range-1440.png')});

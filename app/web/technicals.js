@@ -610,8 +610,12 @@ async function selectSymbol(symbol) {
     const historical = calendar.events.filter(e => e.date <= lastDate).slice().reverse();
     $('earnings-list').innerHTML = [...upcoming,...historical].map(e => `<div class="event-row"><time>${e.date}</time><span>${escapeHtml(hourLabel(e.hour))}</span><small>${escapeHtml(e.status)}</small></div>`).join('') || `<div class="empty">${escapeHtml(calendar.message)} No dates returned.</div>`;
     if (calendar.status !== 'available') $('risk-flags').insertAdjacentHTML('beforeend', `<li>${escapeHtml(calendar.message)}</li>`);
+    // Earnings can arrive after the user has already zoomed into a range.
+    const viewport = chart?.timeScale().getVisibleLogicalRange();
+    const zoomed = viewport && viewport.to - viewport.from < (displayData || data).bars.length - 1;
     updateMarkers();
-    fitChart();
+    if (zoomed) chart.timeScale().setVisibleLogicalRange(viewport);
+    else fitChart();
   } catch (error) {
     if (generation !== state.generation || error.name === 'AbortError') return;
     if (state.chartData) {
