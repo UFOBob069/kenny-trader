@@ -507,9 +507,21 @@ vertical range. Switch it off for manual price-axis scaling. Company names load
 separately from the existing Finnhub profile source and are cached; unavailable
 names do not prevent a chart from loading.
 
-Draw price level arms a click on the chart. Enter a note and save; Saved price
-levels also permits numeric entry, editing and deletion. Horizontal levels are
-stored per ticker in this browser with creation and modification timestamps.
+Auto range draws dashed support and resistance for the longest qualifying
+60, 40 or 20 session base. It excludes the latest candle, then compares that
+candle's close with the fixed extremes. A forming bar is marked provisional.
+Both boundaries need two tests within 15% of the width, separated by at least
+a quarter of the window. The width cannot exceed six median true ranges;
+the two half-window average closes cannot drift by more than 30% of the width.
+This is a display heuristic, not a score, alert, or guarantee. Weekly mode
+uses the same daily levels. Zoom to range restores automatic price scaling;
+Fit chart restores the chosen history. The visibility toggle persists locally.
+
+Draw line arms a click on the chart. Enter a date (default today) and note,
+then save. Saved lines also permits numeric entry, editing and deletion.
+Select either range price to prefill a separate editable line. Solid gold
+lines are stored per ticker in this browser with their own date and original
+creation and modification timestamps. Older lines default to their creation day.
 They survive interval/range changes and reloads but do not sync across devices.
 They are annotations only, never orders or alerts. Full screen expands the chart
 workspace including company name and controls.

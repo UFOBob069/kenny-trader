@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Daily Technicals | Kenny</title>
-  <link rel="stylesheet" href="/static/technicals.css?v=3">
+  <link rel="stylesheet" href="/static/technicals.css?v=4">
   <link rel="stylesheet" href="/static/radar.css?v=1">
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
@@ -60,8 +60,6 @@
         </div>
         <button id="fit-chart" class="icon-button" title="Fit chart" aria-label="Fit chart"><i data-lucide="maximize"></i></button>
         <label class="auto-price"><input id="auto-price" type="checkbox" checked>Auto price</label>
-        <button id="add-level" class="icon-button" title="Draw price level" aria-label="Draw price level" aria-pressed="false" disabled><i data-lucide="minus"></i></button>
-        <button id="manage-levels" class="icon-button" title="Saved price levels" aria-label="Saved price levels" disabled><i data-lucide="list"></i></button>
         <button id="fullscreen-chart" class="icon-button" title="Full screen chart" aria-label="Full screen chart"><i data-lucide="expand"></i></button>
       </div>
       <div class="quote-line"><h2 id="chart-symbol">Select a chart</h2><span id="company-name"></span><strong id="last-price"></strong><span id="day-change"></span><span id="as-of"></span></div>
@@ -93,19 +91,37 @@
         <section class="events-section"><div class="section-head"><h3>Recent signals</h3></div><div id="signal-events"></div><h3 class="earnings-heading">Earnings calendar</h3><div id="earnings-list"></div></section>
       </div>
       </details>
-      <div class="chart-meta"><span id="interval-context">Daily candles and daily studies</span><span id="level-status" role="status"></span></div>
+      <div class="chart-meta">
+        <div class="line-controls">
+          <label title="Detect a sideways range from prior daily bars"><input type="checkbox" id="auto-range" checked>Auto range</label>
+          <button id="add-level" title="Draw a horizontal price line" aria-pressed="false" disabled><i data-lucide="pencil"></i>Draw line</button>
+          <button id="manage-levels" title="View, edit or add a price line" disabled><i data-lucide="list"></i>Saved lines <span id="level-count"></span></button>
+        </div>
+        <div class="range-readout">
+          <span id="range-status"></span>
+          <div id="range-actions" hidden>
+            <button id="range-lower" title="Save support as a line"></button>
+            <button id="range-upper" title="Save resistance as a line"></button>
+            <button id="focus-range" class="icon-button" title="Zoom to range" aria-label="Zoom to range"><i data-lucide="zoom-in"></i></button>
+          </div>
+        </div>
+        <span id="level-status" role="status"></span>
+      </div>
       <div class="chart-stage"><div id="daily-chart"></div><div id="chart-state" role="status">Select a ranked chart or enter a ticker.</div><div id="crosshair-info"></div></div>
       <section id="squeeze-panel" class="study-panel" aria-label="TTM Squeeze"><div class="study-heading"><h3 title="TTM-style: BB(20,2) inside modern KC(EMA20, ATR20 x 1.5); 20-period regression momentum">TTM Squeeze</h3><span id="squeeze-value">--</span><span>KC: EMA20 / ATR20 x 1.5</span><span><i class="dot on"></i>On <i class="dot off"></i>Off <i class="dot release"></i>Release</span><span id="squeeze-hover"></span></div><div id="squeeze-chart" class="study-chart"></div></section>
       <section id="atr-panel" class="study-panel" aria-label="ATR 14"><div class="study-heading"><h3>ATR (14)</h3><span id="atr-value">--</span><span id="atr-hover"></span></div><div id="atr-chart" class="study-chart atr-chart"></div></section>
-      <div class="data-line"><span id="feed-label">Daily history</span><span id="earnings-state">Earnings dates not loaded</span><a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a></div>
+      <div class="data-line"><span id="feed-label">Daily history</span><span id="interval-context">Daily candles and daily studies</span><span id="earnings-state">Earnings dates not loaded</span><a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a></div>
       <section class="trade-plan" aria-label="Research trade plan"><div class="section-head"><h3>Research trade plan</h3><span id="plan-status">No chart selected</span></div><div id="trade-plan"></div></section>
     </section>
   </main>
   <dialog id="levels-dialog" aria-labelledby="levels-title">
     <form id="level-form"><div class="section-head"><h2 id="levels-title">Price levels</h2><button id="close-levels" type="button" class="icon-button" aria-label="Close price levels" title="Close"><i data-lucide="x"></i></button></div>
-      <label for="level-price">Price</label><input id="level-price" type="number" min="0.0001" step="any" required>
+      <div class="level-fields">
+        <label>Price ($)<input id="level-price" type="number" min="0.0001" step="any" required></label>
+        <label>Line date<input id="level-date" type="date" required></label>
+      </div>
       <label for="level-note">Note</label><input id="level-note" maxlength="200" placeholder="Support from November consolidation" required>
-      <div id="level-error" role="alert"></div><div class="dialog-actions"><span>Saved in this browser</span><button id="save-level" type="submit"><i data-lucide="save"></i>Save level</button></div>
+      <div id="level-error" role="alert"></div><div class="dialog-actions"><span>Saved in this browser</span><button id="save-level" type="submit"><i data-lucide="save"></i>Save line</button></div>
       <div id="level-list"></div>
     </form>
   </dialog>
@@ -173,7 +189,7 @@
   <script src="/static/technical-alerts.js?v=2"></script>
   <script src="/static/radar.js?v=1"></script>
   <script src="/static/technical-watchlist.js?v=4"></script>
-  <script src="/static/chart-tools.js?v=1"></script>
-  <script src="/static/technicals.js?v=7"></script>
+  <script src="/static/chart-tools.js?v=2"></script>
+  <script src="/static/technicals.js?v=8"></script>
 </body>
 </html>

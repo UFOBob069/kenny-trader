@@ -164,6 +164,13 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
       if (symbol === 'ERROR' || chartFailure) return route.fulfill({status:503,json:{detail:'Feed access denied.'}});
       if (delay && symbol === 'AAPL') await new Promise(r=>setTimeout(r,600));
       data = fixture(symbol,Number(url.searchParams.get('years')),url.searchParams.get('anchor') || 'swing_high',url.searchParams.get('anchor_date'));
+      if (symbol==='BASE') {
+        data.summary.close=170;
+        data.bars.slice(-61).forEach((bar,i)=>{
+          const close = [170,172,170,168][i%4];
+          Object.assign(bar,{close,open:close-.5,low:close-1,high:close+1});
+        });
+      }
     }
     if (endpoint.includes('/earnings/')) {
       const symbol = endpoint.split('/').at(-1);
@@ -660,6 +667,8 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.locator('#daily-chart').click({position:{x:200,y:170}});
   await page.waitForFunction(()=>document.querySelector('#levels-dialog').open);
   assert(Number(await page.locator('#level-price').inputValue())>0);
+  assert.match(await page.locator('#level-date').inputValue(),/^\d{4}-\d{2}-\d{2}$/);
+  await page.locator('#level-date').fill('2025-01-02');
   await page.locator('#level-note').fill('Support from November base');
   await page.locator('#save-level').click();
   const originalLevel = await page.evaluate(()=>JSON.parse(localStorage.getItem('kenny.daily.levels.v1.AAPL'))[0]);
@@ -673,6 +682,7 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.waitForFunction(()=>state.chartData?.symbol==='AAPL');
   const restoredLevel = await page.evaluate(()=>JSON.parse(localStorage.getItem('kenny.daily.levels.v1.AAPL'))[0]);
   assert.equal(restoredLevel.created,originalLevel.created);
+  assert.equal(restoredLevel.date,'2025-01-02');
   assert.equal(restoredLevel.note,'Support retested');
   assert(restoredLevel.updated);
   await page.locator('#evidence-summary').click();
@@ -688,15 +698,60 @@ function fixture(symbol, years, anchorMode='swing_high', anchorDate='') {
   await page.locator('#symbol-input').press('Enter');
   await page.waitForFunction(()=>state.chartData?.symbol==='MSFT');
   await page.locator('#manage-levels').click();
-  assert.match(await page.locator('#level-list').innerText(),/No saved levels/);
+  assert.match(await page.locator('#level-list').innerText(),/No saved lines/);
   await page.locator('#close-levels').click();
   await page.locator('#symbol-input').fill('AAPL');
   await page.locator('#symbol-input').press('Enter');
   await page.waitForFunction(()=>state.chartData?.symbol==='AAPL');
   await page.locator('#manage-levels').click();
   await page.locator('[data-delete-level]').click();
-  assert.match(await page.locator('#level-list').innerText(),/No saved levels/);
+  assert.match(await page.locator('#level-list').innerText(),/No saved lines/);
   await page.locator('#close-levels').click();
+  await page.setViewportSize({width:1440,height:1000});
+  await page.locator('#symbol-input').fill('BASE');
+  await page.locator('#symbol-input').press('Enter');
+  await page.waitForFunction(()=>state.chartData?.symbol==='BASE');
+  assert.match(await page.locator('#range-status').innerText(),/In range.*60 sessions/);
+  assert.match(await page.locator('#range-lower').innerText(),/167.00/);
+  assert.match(await page.locator('#range-upper').innerText(),/173.00/);
+  await page.locator('#focus-range').click();
+  await page.waitForFunction(()=>{
+    const r=chart.timeScale().getVisibleLogicalRange();
+    return r.to-r.from<81 && r.to-r.from>60;
+  });
+  await page.locator('#range-lower').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>document.querySelector('.chart-meta').scrollIntoView({block:'center'}));
+  await page.screenshot({path:path.join(output,'range-1440.png')});
+  await page.locator('[data-interval="1W"]').click();
+  assert.match(await page.locator('#range-lower').innerText(),/167.00/);
+  await page.locator('#focus-range').click();
+  await page.waitForFunction(()=>{
+    const r=chart.timeScale().getVisibleLogicalRange();
+    return r.to-r.from<24 && r.to-r.from>12;
+  });
+  await page.locator('#fullscreen-chart').click();
+  await page.waitForFunction(()=>Boolean(document.fullscreenElement));
+  await page.locator('#range-lower').click();
+  assert.equal(await page.locator('#level-price').inputValue(),'167');
+  assert.match(await page.locator('#level-note').inputValue(),/Support.*60-session/);
+  await page.locator('#save-level').click();
+  await page.locator('#fullscreen-chart').click();
+  await page.waitForFunction(()=>!document.fullscreenElement);
+  await page.locator('#auto-range').uncheck();
+  assert.equal(await page.locator('#range-lower').isVisible(),false);
+  await page.reload();
+  await page.waitForFunction(()=>state.chartData?.symbol==='BASE');
+  assert.equal(await page.locator('#auto-range').isChecked(),false);
+  assert.equal(await page.locator('#level-count').innerText(),'(1)');
+  await page.locator('#manage-levels').click();
+  assert.match(await page.locator('#level-list').innerText(),/Support.*60-session/);
+  await page.locator('#close-levels').click();
+  await page.locator('#auto-range').check();
+  await page.setViewportSize({width:320,height:900});
+  await page.locator('#focus-range').click();
+  await page.evaluate(()=>document.querySelector('.chart-meta').scrollIntoView({block:'center'}));
+  await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+  await page.screenshot({path:path.join(output,'range-320.png')});
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({passed:true,coloredPixels,screenshots:output,checks:['unconfigured state','daily chart pixels','BB/Donchian/Keltner overlays and toggles','squeeze dots and momentum pixels','ATR pixels and hover readouts','synchronized ranges and mobile date coordinates','arbitrary ticker chart assessment without setup qualification','insufficient history is unavailable not zero','current-day provisional labels','background and manual price refresh','review progress and zoom preserved on refresh','failed refresh hides trade plan','direction and score filters','5 year daily chart','AVWAP anchor selection and overlay','review queue and keyboard actions','saved picks and progress','earnings','fast ticker race','provider error','mobile 390 and 320','saved universe and range']}));
   await browser.close();

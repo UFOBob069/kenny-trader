@@ -25,7 +25,31 @@ nav [aria-current] { color:var(--text); box-shadow:0 2px var(--cyan); }
 #study-controls,#evidence-panel { border-bottom:1px solid var(--line); }
 #study-controls>summary,#evidence-panel>summary { cursor:pointer; padding:9px 16px; overflow-wrap:anywhere; }
 #evidence-panel>summary { font-weight:600; }
-.chart-meta { display:flex; flex-wrap:wrap; gap:12px; padding:4px 16px; color:var(--muted); font-size:11px; min-height:24px; }
+.chart-meta { display:flex; flex-wrap:wrap; align-items:center; gap:3px 14px; padding:4px 16px; color:var(--muted); font-size:12px; }
+.line-controls,.range-readout,.line-controls label,.line-controls button { display:flex; align-items:center; gap:5px; }
+.line-controls,.range-readout { flex-wrap:wrap; }
+.line-controls label { color:var(--text); margin-right:5px; cursor:pointer; }
+.line-controls button,.range-readout button { padding:3px 7px; min-height:30px; }
+.line-controls svg,#save-level svg { width:14px; height:14px; }
+#add-level[aria-pressed=true] { color:#edb85e; border-color:#edb85e; }
+#level-status { color:#edb85e; }
+#level-status:empty,.range-readout:has(#range-status:empty) { display:none; }
+#range-lower { color:#62ded8; }
+#range-upper { color:#ffac78; }
+.range-readout button { font-weight:600; border-color:transparent; font-variant-numeric:tabular-nums; }
+#range-actions:not([hidden]) { display:flex; align-items:center; gap:4px; }
+#focus-range { display:inline-flex; align-items:center; justify-content:center; padding:4px; border-color:var(--line); }
+#save-level { display:inline-flex; align-items:center; gap:5px; }
+.level-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(145px,1fr); gap:10px; }
+.level-fields input { display:block; width:100%; min-width:0; margin-top:5px; }
+@media(max-width:470px) {
+  .chart-meta { padding-inline:10px; }
+  .line-controls { font-size:11px; gap:4px; }
+  .line-controls button { padding-inline:4px; gap:3px; }
+  .range-readout { font-size:11px; }
+  .range-readout button { padding-inline:4px; }
+  #levels-dialog .dialog-actions { flex-wrap:wrap; }
+}
 .auto-price { display:flex; align-items:center; gap:4px; font-size:11px; white-space:nowrap; }
 #company-name { color:var(--muted); font-size:14px; max-width:100%; overflow-wrap:anywhere; }
 .score-ledger { width:100%; border-collapse:collapse; font-size:12px; }

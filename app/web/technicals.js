@@ -17,7 +17,7 @@ const panels = {};
 let syncingRange = false;
 let syncingCrosshair = false;
 let waveSeries, scanController, lastWideScan = 0;
-let displayData = null, priceLevels;
+let displayData = null, priceLevels, drawRange;
 let universeKey = 'starter';
 const isIndex = () => ['nasdaq100','sp500'].includes(universeKey);
 
@@ -263,6 +263,7 @@ async function scan({background = false} = {}) {
 }
 
 function drawChartData(data) {
+  drawRange?.($('add-level').disabled ? null : data,state.interval);
   displayData = state.interval === '1W' ? weeklyChartData(data) : data;
   data = displayData;
   $('interval-context').textContent = state.interval === '1W' ?
@@ -370,6 +371,7 @@ async function refreshCurrentChart() {
     $('evidence-summary').textContent = 'Score unverified · Refresh failed';
     $('score-readout').textContent = 'Refresh failed; score and entry status are unverified until refresh succeeds.';
     $('add-level').disabled = true;
+    drawRange?.(null);
     priceLevels?.disarm();
   }
 }
@@ -412,6 +414,7 @@ function initChart() {
   }
   createStudyPanels();
   priceLevels = initPriceLevels({chart,candles,symbol:()=>state.symbol,esc:escapeHtml});
+  drawRange = initRangeLines({chart,openLevel:priceLevels.open,price,saved,persist});
   new ResizeObserver(entries => {
     const {width,height} = entries[0].contentRect;
     if (width && height) chart.resize(width,height);
@@ -555,6 +558,7 @@ async function selectSymbol(symbol) {
   $('anchor-date').value = state.anchorDate;
   $('anchor-date').hidden = state.anchor !== 'custom';
   state.symbol = symbol;
+  drawRange?.(null);
   $('add-level').disabled = true;
   $('manage-levels').disabled = true;
   priceLevels?.disarm();

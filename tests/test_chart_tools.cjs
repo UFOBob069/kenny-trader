@@ -1,7 +1,40 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {weekStart,weeklyChartData} = require('../app/web/chart-tools.js');
+const {weekStart,weeklyChartData,detectTradingRange} = require('../app/web/chart-tools.js');
 const {scoreLedger} = require('../app/web/technicals.js');
+
+function sideways(n) {
+  return Array.from({length:n},(_,i)=>{
+    const close = [100,102,100,98][i%4];
+    return {time:i,high:close+1,low:close-1,close};
+  });
+}
+
+test('range uses the longest retested base without moving the boundary for today', () => {
+  for (const days of [20,40,60]) {
+    const rows = sideways(days+1);
+    assert.deepEqual(detectTradingRange(rows),{days,lower:97,upper:103,start:0,end:days,position:'In range'});
+    for (const [close,position] of [[110,'Above range'],[90,'Below range'],[103,'In range']]) {
+      rows[days] = {time:days,high:115,low:85,close};
+      assert.deepEqual(detectTradingRange(rows),{days,lower:97,upper:103,start:0,end:days,position});
+    }
+  }
+  const rows=sideways(61);
+  rows[28].high=160;
+  assert.equal(detectTradingRange(rows).days,20);
+});
+
+test('short, trending, one-touch, invalid and flat histories do not get range lines', () => {
+  const rows=sideways(21);
+  rows[6].high=109;
+  assert.equal(detectTradingRange(rows),null);
+  rows[6].high=NaN;
+  assert.equal(detectTradingRange(rows),null);
+  assert.equal(detectTradingRange(sideways(20)),null);
+  assert.equal(detectTradingRange([]),null);
+  assert.equal(detectTradingRange(sideways(61).map(()=>({high:1,low:1,close:1}))),null);
+  assert.equal(detectTradingRange(sideways(61).map((_,i)=>({high:i+6,low:i+1,close:i+3}))),null);
+});
 
 test('weekly OHLCV groups exchange dates, preserves daily study samples, and does not mutate source', () => {
   const data = {bars:[
